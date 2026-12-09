@@ -11,8 +11,48 @@ export interface NavRenderOptions {
 
 export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOptions): void {
   const { map, activeLevelOrdinal, viewport: vp, snapshot, showDebug } = opts;
+  const isDark = document.documentElement.dataset.theme === 'dark';
+
+  const palette = isDark
+    ? {
+        bg: '#000000',
+        corridor: '#141416',
+        room: '#1c1c1e',
+        wall: '#38383a',
+        opening: '#a1a1a6',
+        routeGlow: 'rgba(255, 255, 255, 0.22)',
+        route: '#ffffff',
+        poi: '#a1a1a6',
+        poiDest: '#ffffff',
+        poiStroke: '#000000',
+        label: '#c7c7cc',
+        labelDest: '#ffffff',
+        userSpreadFill: 'rgba(255, 255, 255, 0.14)',
+        userSpreadStroke: 'rgba(255, 255, 255, 0.45)',
+        userDot: '#ffffff',
+        userStroke: '#000000',
+      }
+    : {
+        bg: '#f5f5f7',
+        corridor: '#e8e8ed',
+        room: '#ffffff',
+        wall: '#d2d2d7',
+        opening: '#6e6e73',
+        routeGlow: 'rgba(29, 29, 31, 0.14)',
+        route: '#1d1d1f',
+        poi: '#6e6e73',
+        poiDest: '#1d1d1f',
+        poiStroke: '#ffffff',
+        label: '#515154',
+        labelDest: '#1d1d1f',
+        userSpreadFill: 'rgba(29, 29, 31, 0.1)',
+        userSpreadStroke: 'rgba(29, 29, 31, 0.35)',
+        userDot: '#1d1d1f',
+        userStroke: '#ffffff',
+      };
+
   ctx.clearRect(0, 0, vp.canvasWidth, vp.canvasHeight);
-  ctx.fillStyle = '#090d16';
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, vp.canvasWidth, vp.canvasHeight);
 
   const level = map.levels.find((l) => l.ordinal === activeLevelOrdinal);
@@ -37,9 +77,9 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
         ctx.closePath();
       }
     }
-    ctx.fillStyle = area.kind === 'corridor' ? '#131c2e' : '#192338';
+    ctx.fillStyle = area.kind === 'corridor' ? palette.corridor : palette.room;
     ctx.fill('evenodd');
-    ctx.strokeStyle = '#2d3d5a';
+    ctx.strokeStyle = palette.wall;
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -48,7 +88,7 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
   for (const op of level.openings) {
     const [sx1, sy1] = metersToScreen(op.line[0], vp);
     const [sx2, sy2] = metersToScreen(op.line[1], vp);
-    ctx.strokeStyle = '#f59e0b';
+    ctx.strokeStyle = palette.opening;
     ctx.lineCap = 'round';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -64,7 +104,7 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.strokeStyle = palette.routeGlow;
       ctx.lineWidth = 9;
       ctx.beginPath();
       leg.points.forEach((pt, idx) => {
@@ -74,8 +114,8 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
       });
       ctx.stroke();
 
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = palette.route;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
       ctx.restore();
     }
@@ -86,13 +126,13 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
     const [sx, sy] = metersToScreen(poi.position, vp);
     const isDest = poi.id === snapshot.destinationPoiId;
     ctx.beginPath();
-    ctx.arc(sx, sy, isDest ? 7 : 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = isDest ? '#facc15' : '#22c55e';
+    ctx.arc(sx, sy, isDest ? 6.5 : 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = isDest ? palette.poiDest : palette.poi;
     ctx.fill();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#090d16';
+    ctx.strokeStyle = palette.poiStroke;
     ctx.stroke();
-    ctx.fillStyle = isDest ? '#fef08a' : '#cbd5e1';
+    ctx.fillStyle = isDest ? palette.labelDest : palette.label;
     ctx.font = isDest
       ? '600 12px -apple-system, BlinkMacSystemFont, system-ui, sans-serif'
       : '500 11px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
@@ -101,7 +141,7 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
 
   // Debug particles
   if (showDebug) {
-    ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+    ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(29, 29, 31, 0.45)';
     for (const p of snapshot.debug.particles) {
       if (p.levelOrdinal !== level.ordinal) continue;
       const [px, py] = metersToScreen([p.x, p.y], vp);
@@ -116,14 +156,14 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
     const spreadPx = Math.max(8, est.spreadM * vp.pixelsPerMeter);
     ctx.beginPath();
     ctx.arc(ux, uy, spreadPx, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.fillStyle = palette.userSpreadFill;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.strokeStyle = palette.userSpreadStroke;
     ctx.lineWidth = 1;
     ctx.stroke();
 
     const [dx, dy] = headingVectorOnScreen(est.headingDeg);
-    ctx.strokeStyle = '#f8fafc';
+    ctx.strokeStyle = palette.userDot;
     ctx.lineCap = 'round';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -133,10 +173,10 @@ export function renderNavCanvas(ctx: CanvasRenderingContext2D, opts: NavRenderOp
 
     ctx.beginPath();
     ctx.arc(ux, uy, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = palette.userDot;
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = palette.userStroke;
     ctx.stroke();
   }
 }

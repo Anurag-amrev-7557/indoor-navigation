@@ -158,8 +158,9 @@ export function initNavigationUi(): void {
 
   function resizeCanvas(): void {
     const rect = canvas.getBoundingClientRect();
-    const cssWidth = Math.max(1, Math.round(rect.width));
-    const cssHeight = Math.max(1, Math.round(rect.height));
+    if (rect.width < 10 || rect.height < 10) return;
+    const cssWidth = Math.round(rect.width);
+    const cssHeight = Math.round(rect.height);
     canvasDpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssWidth * canvasDpr);
     canvas.height = Math.round(cssHeight * canvasDpr);
@@ -168,6 +169,9 @@ export function initNavigationUi(): void {
     render();
   }
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('themechange', () => {
+    render();
+  });
 
   async function loadMap(raw: unknown): Promise<void> {
     const parsed = parseVenueMap(raw);
@@ -255,7 +259,7 @@ export function initNavigationUi(): void {
         const title = document.createElement('span');
         title.textContent = poi.name;
         const meta = document.createElement('span');
-        meta.className = 'muted-note';
+        meta.className = 'text-caption';
         meta.textContent = `L${String(l.ordinal)} · ${poi.category}`;
         btn.append(title, meta);
         btn.addEventListener('click', () => {
