@@ -124,8 +124,9 @@ syncRoute();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker
-      .register('./sw.js')
+      .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
+        void reg.update();
         reg.addEventListener('updatefound', () => {
           const installing = reg.installing;
           if (installing === null) return;
