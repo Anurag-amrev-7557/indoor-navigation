@@ -18,33 +18,36 @@
       <button id="swReloadBtn" class="btn btn-primary btn-sm" type="button">Reload</button>
     </div>
 
-    <!-- Minimal Top Header (Brand + Theme Toggle Only) -->
+    <!-- Minimal Top Header (Brand + Demo + Theme Toggle) -->
     <header class="app-header">
       <h1 class="brand-title">IndoorNav</h1>
-      <button
-        id="themeToggleBtn"
-        class="theme-btn"
-        type="button"
-        title="Switch Light / Dark theme"
-        aria-label="Switch Light or Dark theme"
-      >
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+      <div class="header-actions">
+        <button id="navDemoBtn" class="btn btn-primary btn-sm" type="button">▶ Watch Demo</button>
+        <button
+          id="themeToggleBtn"
+          class="theme-btn"
+          type="button"
+          title="Switch Light / Dark theme"
+          aria-label="Switch Light or Dark theme"
         >
-          <circle cx="12" cy="12" r="4"></circle>
-          <path
-            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-          ></path>
-        </svg>
-      </button>
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
     </header>
 
     <!-- Navigation Views -->
@@ -57,7 +60,21 @@
 
         <div class="nav-hud-top">
           <div id="navGuidanceCard" class="guidance-strip" role="status" aria-live="polite">
-            Scan a QR code to start.
+            <svg
+              id="navHudArrow"
+              class="hud-arrow"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2L19 19L12 15L5 19L12 2Z" />
+            </svg>
+            <div class="hud-body">
+              <div id="navHudText" class="hud-text">Scan a QR code or tap ▶ Watch Demo.</div>
+              <div id="navHudMeta" class="hud-meta"></div>
+            </div>
           </div>
           <div id="navLowConfBanner" class="alert-strip" hidden></div>
           <div id="navLevelChangeCard" class="alert-strip" hidden></div>

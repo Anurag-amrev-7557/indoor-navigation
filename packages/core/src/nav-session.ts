@@ -110,6 +110,35 @@ function distanceToPolyline(p: Point2D, pts: readonly Point2D[]): number {
   return best;
 }
 
+function progressAlongPolyline(p: Point2D, pts: readonly Point2D[]): number {
+  if (pts.length < 2) return 0;
+  let bestDist = Infinity;
+  let bestAlong = 0;
+  let cumBefore = 0;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (a === undefined || b === undefined) continue;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const segLen = Math.hypot(dx, dy);
+    if (segLen <= 1e-9) continue;
+    const t = Math.max(
+      0,
+      Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (segLen * segLen)),
+    );
+    const projDist = distance(p, [a[0] + t * dx, a[1] + t * dy]);
+    if (projDist < bestDist) {
+      bestDist = projDist;
+      bestAlong = cumBefore + t * segLen;
+    }
+    cumBefore += segLen;
+  }
+
+  return bestAlong;
+}
+
 function wrapSignedDeg(deg: number): number {
   let d = ((deg + 180) % 360) - 180;
   if (d <= -180) d += 360;
@@ -547,20 +576,60 @@ export class NavSession {
     }
 
     const levelOrd = estimate?.levelOrdinal ?? this.route.legs[0]?.levelOrdinal ?? 0;
-    const idx = Math.max(
-      0,
-      this.route.steps.findIndex((s) => s.levelOrdinal === levelOrd),
-    );
-    const inst = this.route.steps[idx] ?? this.route.steps[0] ?? null;
+    const firstLevelIdx = this.route.steps.findIndex((s) => s.levelOrdinal === levelOrd);
+    if (firstLevelIdx < 0) {
+      const fallback = this.route.steps[0] ?? null;
+      return {
+        currentStepIndex: 0,
+        currentInstruction: fallback,
+        distanceToNextTurnM: fallback?.distanceM ?? null,
+        relativeTurnDeg:
+          fallback !== null && estimate !== null
+            ? wrapSignedDeg(fallback.bearingDeg - estimate.headingDeg)
+            : null,
+      };
+    }
+
+    const activeLeg = this.route.legs.find((l) => l.levelOrdinal === levelOrd);
+    const progressM =
+      estimate !== null && activeLeg !== undefined
+        ? progressAlongPolyline([estimate.x, estimate.y], activeLeg.points)
+        : 0;
+
+    let chosenIdx = firstLevelIdx;
+    let remainingM = this.route.steps[firstLevelIdx]?.distanceM ?? 0;
+    let cumM = 0;
+
+    for (let i = firstLevelIdx; i < this.route.steps.length; i++) {
+      const step = this.route.steps[i];
+      if (step?.levelOrdinal !== levelOrd) {
+        break;
+      }
+      if (step.kind === 'connector' || step.kind === 'arrive') {
+        chosenIdx = i;
+        remainingM = 0;
+        break;
+      }
+      cumM += step.distanceM;
+      if (progressM < cumM - 0.5) {
+        chosenIdx = i;
+        remainingM = Math.max(0, cumM - progressM);
+        break;
+      }
+      chosenIdx = i;
+      remainingM = 0;
+    }
+
+    const inst = this.route.steps[chosenIdx] ?? this.route.steps[0] ?? null;
     const relativeTurnDeg =
       inst !== null && estimate !== null
         ? wrapSignedDeg(inst.bearingDeg - estimate.headingDeg)
         : null;
 
     return {
-      currentStepIndex: idx,
+      currentStepIndex: chosenIdx,
       currentInstruction: inst,
-      distanceToNextTurnM: inst?.distanceM ?? null,
+      distanceToNextTurnM: inst !== null ? remainingM : null,
       relativeTurnDeg,
     };
   }

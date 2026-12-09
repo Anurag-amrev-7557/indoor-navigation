@@ -6,6 +6,8 @@ export interface StepDetectorOptions {
   lowPassTauSec?: number;
   /** Minimum interval between consecutive steps in seconds. Default `0.32`. */
   minStepIntervalSec?: number;
+  /** Maximum duration of a single step peak in seconds (rejects slow tilts). Default `0.9`. */
+  maxPeakDurationSec?: number;
   /** Minimum peak-to-valley acceleration magnitude (m/s^2) to qualify as a step. Default `1.2`. */
   minPeakAmplitude?: number;
   /** Adaptive threshold factor above running mean magnitude. Default `0.5`. */
@@ -21,6 +23,7 @@ export interface StepDetectorOptions {
 export class StepDetector {
   private readonly tauSec: number;
   private readonly minIntervalSec: number;
+  private readonly maxPeakDurationSec: number;
   private readonly minPeakAmplitude: number;
   private readonly thresholdFactor: number;
   private readonly calibrationScale: number;
@@ -31,6 +34,7 @@ export class StepDetector {
   private runningStd = 1.0;
 
   private inPeak = false;
+  private peakStartT = 0;
   private currentPeak = 0;
   private currentPeakT = 0;
   private currentValley = 9.81;
@@ -44,6 +48,7 @@ export class StepDetector {
   constructor(options?: StepDetectorOptions) {
     this.tauSec = options?.lowPassTauSec ?? 0.08;
     this.minIntervalSec = options?.minStepIntervalSec ?? 0.32;
+    this.maxPeakDurationSec = options?.maxPeakDurationSec ?? 0.9;
     this.minPeakAmplitude = options?.minPeakAmplitude ?? 1.2;
     this.thresholdFactor = options?.thresholdFactor ?? 0.5;
     this.calibrationScale = options?.calibrationScale ?? 1.0;
@@ -71,8 +76,18 @@ export class StepDetector {
       return null;
     }
 
-    const dt = Math.max(0.001, t - this.lastT);
+    const rawDt = t - this.lastT;
     this.lastT = t;
+    if (rawDt > 1.0) {
+      // Recover cleanly after a long pause / backgrounding gap
+      this.inPeak = false;
+      this.filteredMag = rawMag;
+      this.runningMean = rawMag;
+      this.currentValley = rawMag;
+      return null;
+    }
+
+    const dt = Math.max(0.001, rawDt);
 
     const alpha = dt / (this.tauSec + dt);
     this.filteredMag = this.filteredMag + alpha * (rawMag - this.filteredMag);
@@ -90,6 +105,7 @@ export class StepDetector {
       }
       if (this.filteredMag > threshold) {
         this.inPeak = true;
+        this.peakStartT = t;
         this.currentPeak = this.filteredMag;
         this.currentPeakT = t;
       }
@@ -105,11 +121,16 @@ export class StepDetector {
     // Falling below threshold completes the step cycle
     if (this.filteredMag < threshold) {
       this.inPeak = false;
+      const peakDuration = t - this.peakStartT;
       const amplitude = this.currentPeak - this.currentValley;
       const stepT = this.currentPeakT;
       this.currentValley = this.filteredMag;
 
-      if (amplitude >= this.minPeakAmplitude && stepT - this.lastStepT >= this.minIntervalSec) {
+      if (
+        peakDuration <= this.maxPeakDurationSec &&
+        amplitude >= this.minPeakAmplitude &&
+        stepT - this.lastStepT >= this.minIntervalSec
+      ) {
         const stepInterval = Number.isFinite(this.lastStepT) ? stepT - this.lastStepT : 0.55;
         this.lastStepT = stepT;
         // Weinberg amplitude-quartic model + gentle cadence term
@@ -122,5 +143,21 @@ export class StepDetector {
     }
 
     return null;
+  }
+
+  /**
+   * Resets internal filter and peak-tracking state.
+   */
+  reset(): void {
+    this.lastT = null;
+    this.filteredMag = 9.81;
+    this.runningMean = 9.81;
+    this.runningStd = 1.0;
+    this.inPeak = false;
+    this.peakStartT = 0;
+    this.currentPeak = 0;
+    this.currentPeakT = 0;
+    this.currentValley = 9.81;
+    this.lastStepT = -Infinity;
   }
 }

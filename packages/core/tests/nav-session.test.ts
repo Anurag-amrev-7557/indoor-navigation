@@ -186,4 +186,42 @@ describe('NavSession & scan-pose heading', () => {
     // Heading remains tightly bounded near 90°
     expect(Math.abs(est.getHeadingDeg() - 90)).toBeLessThan(6);
   });
+
+  it('advances currentStepIndex and counts down distanceToNextTurnM as the user walks', () => {
+    const map = getSampleMap();
+    const graph = buildRoutingGraph(map);
+    const session = new NavSession(map, { graph, seed: 42 });
+
+    const anchor = map.qrAnchors[0];
+    if (anchor === undefined) throw new Error('Expected anchor 0');
+    session.onQrScanned(formatQrPayload(map.id, anchor.id), 0);
+    const startSnap = session.setDestination('poi-l0-restrooms');
+    const route = startSnap.route;
+    if (route === null) throw new Error('Expected route');
+    expect(route.steps.length).toBeGreaterThanOrEqual(2);
+
+    const initialStepIdx = startSnap.currentStepIndex;
+    const initialDist = startSnap.distanceToNextTurnM ?? 0;
+
+    const sim = simulateWalk(map, route, {
+      seed: 10,
+      noiseProfile: 'low',
+      includeRawSamples: true,
+    });
+
+    let maxStepIdx = initialStepIdx;
+    let minFirstStepDist = initialDist;
+    for (const s of sim.rawSamples) {
+      const snap = session.onSensorSample(s);
+      if (snap.currentStepIndex > maxStepIdx) {
+        maxStepIdx = snap.currentStepIndex;
+      }
+      if (snap.currentStepIndex === initialStepIdx && snap.distanceToNextTurnM !== null) {
+        minFirstStepDist = Math.min(minFirstStepDist, snap.distanceToNextTurnM);
+      }
+    }
+
+    expect(minFirstStepDist).toBeLessThan(initialDist);
+    expect(maxStepIdx).toBeGreaterThan(initialStepIdx);
+  });
 });

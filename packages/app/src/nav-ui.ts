@@ -9,11 +9,13 @@ import {
 import type {
   NavUiSnapshot,
   PlatformKind,
+  Point2D,
   RawMotionRecord,
   RawOrientationRecord,
   VenueMap,
   Viewport,
 } from '@indoor-nav/core';
+import { DemoWalkRunner } from './demo-runner.js';
 import {
   buildMapCacheKey,
   deleteSessionLogFromIdb,
@@ -67,7 +69,11 @@ export function initNavigationUi(): void {
   const recenterBtn = byId('navRecenterBtn') as HTMLButtonElement;
   const debugToggle = byId('navDebugToggle') as HTMLInputElement;
   const debugPanel = byId('navDebugPanel');
+  const demoBtn = byId('navDemoBtn') as HTMLButtonElement;
   const guidanceCard = byId('navGuidanceCard');
+  const hudArrow = byId('navHudArrow');
+  const hudText = byId('navHudText');
+  const hudMeta = byId('navHudMeta');
   const lowConfBanner = byId('navLowConfBanner');
   const levelChangeCard = byId('navLevelChangeCard');
   const exportLogBtn = byId('navExportLogBtn') as HTMLButtonElement;
@@ -85,6 +91,10 @@ export function initNavigationUi(): void {
   let wakeLock: WakeLockSentinel | null = null;
   let canvasDpr = 1;
   const scanner = new QrCameraScanner();
+  let demoRunner: DemoWalkRunner | null = null;
+  let demoTimerId: number | null = null;
+  let displayPosition: Point2D | null = null;
+  let animRafId: number | null = null;
 
   const viewport: Viewport = {
     panX: 12,
@@ -234,13 +244,47 @@ export function initNavigationUi(): void {
   function render(snap?: NavUiSnapshot): void {
     if (currentMap === null || session === null || ctx === null) return;
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+    const activeSnap = snap ?? demoRunner?.session.getSnapshot() ?? session.getSnapshot();
+    const pulsePhase = (performance.now() % 1800) / 1800;
     renderNavCanvas(ctx, {
       map: currentMap,
       activeLevelOrdinal,
       viewport,
-      snapshot: snap ?? session.getSnapshot(),
+      snapshot: activeSnap,
       showDebug: debugToggle.checked,
+      displayPosition,
+      pulsePhase,
     });
+  }
+
+  function startAnimationLoop(): void {
+    if (animRafId !== null) return;
+    const tick = (): void => {
+      const snap = demoRunner?.session.getSnapshot() ?? session?.getSnapshot() ?? null;
+      const est = snap?.estimate ?? null;
+      if (est !== null) {
+        if (displayPosition === null) {
+          displayPosition = [est.x, est.y];
+        } else {
+          displayPosition = [
+            displayPosition[0] + (est.x - displayPosition[0]) * 0.22,
+            displayPosition[1] + (est.y - displayPosition[1]) * 0.22,
+          ];
+        }
+      }
+      render(snap ?? undefined);
+      animRafId = window.requestAnimationFrame(tick);
+    };
+    animRafId = window.requestAnimationFrame(tick);
+  }
+
+  function stopDemo(): void {
+    if (demoTimerId !== null) {
+      window.clearInterval(demoTimerId);
+      demoTimerId = null;
+    }
+    demoRunner = null;
+    demoBtn.textContent = '▶ Watch Demo';
   }
 
   function updateUi(snap: NavUiSnapshot): void {
@@ -250,17 +294,27 @@ export function initNavigationUi(): void {
       snap.lastError === null && snap.state === 'arrived',
     );
     if (snap.lastError !== null) {
-      guidanceCard.textContent = snap.lastError;
+      hudText.textContent = snap.lastError;
+      hudMeta.textContent = '';
     } else if (snap.state === 'arrived') {
-      guidanceCard.textContent = 'Arrived at destination!';
+      hudText.textContent = 'Arrived at destination!';
+      hudMeta.textContent = `Level ${String(snap.estimate?.levelOrdinal ?? activeLevelOrdinal)} • Spread ${(snap.estimate?.spreadM ?? 0).toFixed(1)} m`;
+      hudArrow.style.transform = 'rotate(0deg)';
     } else if (snap.currentInstruction !== null) {
-      const rel =
-        snap.relativeTurnDeg !== null ? ` (rel ${String(Math.round(snap.relativeTurnDeg))}°)` : '';
-      guidanceCard.textContent = `${snap.currentInstruction.text}${rel}`;
+      const rel = snap.relativeTurnDeg ?? 0;
+      hudArrow.style.transform = `rotate(${String(Math.round(rel))}deg)`;
+      hudText.textContent = snap.currentInstruction.text;
+      const confPct = Math.round((snap.estimate?.confidence ?? 0) * 100);
+      hudMeta.textContent =
+        `Level ${String(snap.estimate?.levelOrdinal ?? activeLevelOrdinal)} • ` +
+        `Spread ${(snap.estimate?.spreadM ?? 0).toFixed(1)} m • Conf ${String(confPct)}%` +
+        (demoRunner !== null ? ' • DEMO' : '');
     } else if (snap.estimate !== null) {
-      guidanceCard.textContent = `Localized on Level ${String(snap.estimate.levelOrdinal)}. Pick a destination.`;
+      hudText.textContent = `Localized on Level ${String(snap.estimate.levelOrdinal)}. Pick a destination.`;
+      hudMeta.textContent = `Spread ${snap.estimate.spreadM.toFixed(1)} m`;
     } else {
-      guidanceCard.textContent = 'Scan a QR code to start.';
+      hudText.textContent = 'Scan a QR code or tap ▶ Watch Demo.';
+      hudMeta.textContent = '';
     }
 
     if (snap.lowConfidence) {
@@ -476,7 +530,50 @@ export function initNavigationUi(): void {
   });
 
   debugToggle.addEventListener('change', () => {
-    if (session !== null) updateUi(session.getSnapshot());
+    if (session !== null) updateUi(demoRunner?.session.getSnapshot() ?? session.getSnapshot());
+  });
+
+  demoBtn.addEventListener('click', () => {
+    if (demoRunner !== null) {
+      stopDemo();
+      if (session !== null) updateUi(session.getSnapshot());
+      return;
+    }
+    if (currentMap === null) return;
+    demoRunner = new DemoWalkRunner(currentMap);
+    debugToggle.checked = true;
+    demoBtn.textContent = '■ Stop Demo';
+    startAnimationLoop();
+    const firstSnap = demoRunner.session.getSnapshot();
+    if (firstSnap.estimate !== null) {
+      activeLevelOrdinal = firstSnap.estimate.levelOrdinal;
+      levelSelect.value = String(activeLevelOrdinal);
+      viewport.panX = firstSnap.estimate.x;
+      viewport.panY = firstSnap.estimate.y;
+      displayPosition = [firstSnap.estimate.x, firstSnap.estimate.y];
+    }
+    updateUi(firstSnap);
+
+    demoTimerId = window.setInterval(() => {
+      if (demoRunner === null) return;
+      const { done, snapshot } = demoRunner.advance(3);
+      if (snapshot.estimate !== null) {
+        if (snapshot.estimate.levelOrdinal !== activeLevelOrdinal) {
+          activeLevelOrdinal = snapshot.estimate.levelOrdinal;
+          levelSelect.value = String(activeLevelOrdinal);
+        }
+        viewport.panX += (snapshot.estimate.x - viewport.panX) * 0.12;
+        viewport.panY += (snapshot.estimate.y - viewport.panY) * 0.12;
+      }
+      updateUi(snapshot);
+      if (done) {
+        if (demoTimerId !== null) {
+          window.clearInterval(demoTimerId);
+          demoTimerId = null;
+        }
+        demoBtn.textContent = '▶ Replay Demo';
+      }
+    }, 30);
   });
 
   exportLogBtn.addEventListener('click', () => {

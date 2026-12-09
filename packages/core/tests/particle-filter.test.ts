@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sampleBuilding from '../fixtures/sample-building.json' with { type: 'json' };
 import {
+  GEOMETRY_EPSILON,
   HeadingEstimator,
   PositioningEngine,
   StepDetector,
@@ -8,6 +9,7 @@ import {
   computeWalkMetrics,
   findRoute,
   parseVenueMap,
+  pointInPolygon,
   simulateWalk,
   snapToRoute,
 } from '../src/index.js';
@@ -282,5 +284,16 @@ describe('PositioningEngine', () => {
     const metrics = computeWalkMetrics(walk.groundTruth, ests);
     expect(ests.length).toBe(walk.groundTruth.length);
     expect(metrics.medianErrorM).toBeLessThan(1.5);
+
+    // Every emitted PositionEstimate must lie inside a walkable polygon on its level
+    for (const est of ests) {
+      const level = map.levels.find((l) => l.ordinal === est.levelOrdinal);
+      expect(level).toBeDefined();
+      const inside =
+        level?.walkableAreas.some((a) =>
+          pointInPolygon([est.x, est.y], a.outer, a.holes, GEOMETRY_EPSILON),
+        ) ?? false;
+      expect(inside).toBe(true);
+    }
   });
 });

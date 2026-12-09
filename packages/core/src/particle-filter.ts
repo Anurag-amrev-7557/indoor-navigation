@@ -152,7 +152,9 @@ export class PositioningEngine {
   private lastStepHeadingRad: number | null = null;
   private lastEstimate: PositionEstimate | null = null;
   private lastRecovered = false;
+  private preResampleNEffRatio = 1;
   private meanHeadingBiasRad = 0;
+  private meanStepScale = 1.0;
 
   /**
    * Creates a `PositioningEngine` bound to a `VenueMap`.
@@ -239,6 +241,7 @@ export class PositioningEngine {
       this.meanHeadingBiasRad,
     );
     this.lastRecovered = false;
+    this.preResampleNEffRatio = 1;
     this.lastEstimate = this.computeEstimate();
   }
 
@@ -321,14 +324,20 @@ export class PositioningEngine {
       return;
     }
 
-    // Normalize weights and compute effective sample size
+    // Normalize weights and compute effective sample size + learned mean stepScale
     let sumSq = 0;
+    let nextMeanScale = 0;
     for (const p of this.particles) {
       p.weight /= totalWeight;
       sumSq += p.weight * p.weight;
+      nextMeanScale += p.weight * p.stepScale;
+    }
+    if (nextMeanScale >= 0.7 && nextMeanScale <= 1.3) {
+      this.meanStepScale = Math.max(0.8, Math.min(1.2, nextMeanScale));
     }
 
     const nEff = sumSq > 0 ? 1 / sumSq : 0;
+    this.preResampleNEffRatio = this.particles.length > 0 ? nEff / this.particles.length : 1;
     if (nEff < this.resampleThresholdRatio * this.particles.length) {
       this.systematicResample();
     }
@@ -373,6 +382,7 @@ export class PositioningEngine {
       this.meanHeadingBiasRad,
     );
     this.lastRecovered = false;
+    this.preResampleNEffRatio = 1;
     this.lastEstimate = this.computeEstimate();
   }
 
@@ -485,7 +495,10 @@ export class PositioningEngine {
         headingBiasRad: shortestAngleRad(
           biasRad + this.rng.nextGaussian(0, this.biasRandomWalkRad),
         ),
-        stepScale: Math.max(0.8, Math.min(1.2, 1.0 + this.rng.nextGaussian(0, 0.05))),
+        stepScale: Math.max(
+          0.8,
+          Math.min(1.2, this.meanStepScale + this.rng.nextGaussian(0, 0.05)),
+        ),
         weight: uniformWeight,
       });
     }
@@ -601,13 +614,35 @@ export class PositioningEngine {
       return { levelOrdinal: 0, x: 0, y: 0, headingDeg: 0, confidence: 0, spreadM: 0 };
     }
 
-    // Find highest-weight particle as cluster seed
+    // Find true densest-cluster mode using fast squared-distance check over up to 16 candidates
     let bestParticle = first;
+    let bestDensity = -1;
     let sumSq = 0;
     for (const p of this.particles) {
       sumSq += p.weight * p.weight;
-      if (p.weight > bestParticle.weight) {
-        bestParticle = p;
+    }
+
+    const n = this.particles.length;
+    const stride = Math.max(1, Math.floor(n / 16));
+    const rSq = this.clusterRadiusM * this.clusterRadiusM;
+    for (let i = 0; i < n; i += stride) {
+      const cand = this.particles[i];
+      if (cand === undefined) {
+        continue;
+      }
+      let density = 0;
+      for (const p of this.particles) {
+        if (p.levelOrdinal === cand.levelOrdinal) {
+          const dx = p.x - cand.x;
+          const dy = p.y - cand.y;
+          if (dx * dx + dy * dy <= rSq) {
+            density += p.weight;
+          }
+        }
+      }
+      if (density > bestDensity) {
+        bestDensity = density;
+        bestParticle = cand;
       }
     }
 
@@ -669,10 +704,30 @@ export class PositioningEngine {
     }
     const spreadM = allW > 0 ? Math.sqrt(varSum / allW) : 0;
     const nEff = sumSq > 0 ? 1 / sumSq : 0;
-    const rawConf = (nEff / this.particles.length) * Math.exp(-spreadM / 3.0);
+    const effectiveRatio = Math.min(nEff / this.particles.length, this.preResampleNEffRatio);
+    const rawConf = effectiveRatio * Math.exp(-spreadM / 3.0);
     const confidence = this.lastRecovered
       ? Math.min(0.15, Math.max(0, rawConf))
       : Math.min(1, Math.max(0, rawConf));
+
+    // Project estimate onto nearest walkable area if weighted mean cuts an L-corner
+    if (
+      this.useMapConstraint &&
+      this.findAreaForPoint(bestParticle.levelOrdinal, [mx, my]) === null
+    ) {
+      const areaMap = this.areasByLevel.get(bestParticle.levelOrdinal);
+      if (areaMap !== undefined) {
+        let bestDist = Infinity;
+        for (const area of areaMap.values()) {
+          const nearest = nearestPointOnPolygonBoundary([mx, my], area.outer, area.holes);
+          if (nearest.distanceM < bestDist) {
+            bestDist = nearest.distanceM;
+            mx = nearest.point[0];
+            my = nearest.point[1];
+          }
+        }
+      }
+    }
 
     const headingDeg = wrapDeg((Math.atan2(mSin, mCos) * 180) / Math.PI);
 
