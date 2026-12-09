@@ -164,6 +164,8 @@ export function initNavigationUi(): void {
       // Cache optional
     }
 
+    stopDemo();
+    displayPosition = null;
     currentMap = map;
     session = new NavSession(map, { graph });
     activeLevelOrdinal = map.levels[0]?.ordinal ?? 0;
@@ -228,9 +230,14 @@ export function initNavigationUi(): void {
         btn.append(title, meta);
         btn.addEventListener('click', () => {
           if (session === null) return;
+          stopDemo();
           const snap = session.setDestination(poi.id, {
             accessibleOnly: accessibleToggle.checked,
           });
+          if (snap.estimate !== null) {
+            displayPosition = [snap.estimate.x, snap.estimate.y];
+            startAnimationLoop();
+          }
           void requestWakeLock();
           renderPoiList();
           updateUi(snap);
@@ -486,12 +493,15 @@ export function initNavigationUi(): void {
       (payload) => {
         qrModal.hidden = true;
         if (session !== null) {
+          stopDemo();
           const snap = session.onQrScanned(payload, (performance.now() - startTimeMs) / 1000);
           if (snap.estimate !== null) {
             activeLevelOrdinal = snap.estimate.levelOrdinal;
             levelSelect.value = String(activeLevelOrdinal);
             viewport.panX = snap.estimate.x;
             viewport.panY = snap.estimate.y;
+            displayPosition = [snap.estimate.x, snap.estimate.y];
+            startAnimationLoop();
           }
           updateUi(snap);
         }
@@ -534,10 +544,13 @@ export function initNavigationUi(): void {
   });
 
   demoBtn.addEventListener('click', () => {
-    if (demoRunner !== null) {
+    if (demoRunner !== null && !demoRunner.isDone) {
       stopDemo();
       if (session !== null) updateUi(session.getSnapshot());
       return;
+    }
+    if (demoRunner?.isDone) {
+      stopDemo();
     }
     if (currentMap === null) return;
     demoRunner = new DemoWalkRunner(currentMap);
