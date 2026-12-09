@@ -1,0 +1,458 @@
+import {
+  NavSession,
+  buildRoutingGraph,
+  normalizeMotionSample,
+  parseVenueMap,
+  screenToMeters,
+} from '@indoor-nav/core';
+import type {
+  NavUiSnapshot,
+  RawMotionRecord,
+  RawOrientationRecord,
+  VenueMap,
+  Viewport,
+} from '@indoor-nav/core';
+import {
+  buildMapCacheKey,
+  deleteSessionLogFromIdb,
+  flushSessionLogToIdb,
+  loadCachedMap,
+  loadSessionLogFromIdb,
+  saveCachedMap,
+} from './map-cache.js';
+import { renderNavCanvas } from './nav-canvas.js';
+import { QrCameraScanner } from './qr-scanner.js';
+
+interface DeviceEventWithPermission {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+}
+
+interface SafariOrientationEvent extends DeviceOrientationEvent {
+  webkitCompassHeading?: number;
+}
+
+function byId(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (el === null) throw new Error(`Missing #${id}`);
+  return el;
+}
+
+export function initNavigationUi(): void {
+  const mapSelect = byId('navMapFile') as HTMLInputElement;
+  const loadSampleBtn = byId('navLoadSampleBtn') as HTMLButtonElement;
+  const mapInfo = byId('navMapInfo');
+  const enableSensorsBtn = byId('navEnableSensorsBtn') as HTMLButtonElement;
+  const sensorStatus = byId('navSensorStatus');
+  const scanQrBtn = byId('navScanQrBtn') as HTMLButtonElement;
+  const closeQrBtn = byId('navCloseQrBtn') as HTMLButtonElement;
+  const qrModal = byId('navQrModal');
+  const qrVideo = byId('navQrVideo') as HTMLVideoElement;
+  const qrStatus = byId('navQrStatus');
+  const poiSearch = byId('navPoiSearch') as HTMLInputElement;
+  const poiList = byId('navPoiList');
+  const accessibleToggle = byId('navAccessibleOnly') as HTMLInputElement;
+  const levelSelect = byId('navLevelSelect') as HTMLSelectElement;
+  const setLevelBtn = byId('navSetLevelBtn') as HTMLButtonElement;
+  const lostBtn = byId('navLostBtn') as HTMLButtonElement;
+  const recenterBtn = byId('navRecenterBtn') as HTMLButtonElement;
+  const debugToggle = byId('navDebugToggle') as HTMLInputElement;
+  const debugPanel = byId('navDebugPanel');
+  const guidanceCard = byId('navGuidanceCard');
+  const lowConfBanner = byId('navLowConfBanner');
+  const levelChangeCard = byId('navLevelChangeCard');
+  const exportLogBtn = byId('navExportLogBtn') as HTMLButtonElement;
+  const deleteLogBtn = byId('navDeleteLogBtn') as HTMLButtonElement;
+  const canvas = byId('navCanvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) throw new Error('Canvas 2D unavailable');
+
+  let currentMap: VenueMap | null = null;
+  let session: NavSession | null = null;
+  let activeLevelOrdinal = 0;
+  let latestOrientation: RawOrientationRecord | undefined;
+  let sampleCount = 0;
+  let startTimeMs = performance.now();
+  let wakeLock: WakeLockSentinel | null = null;
+  const scanner = new QrCameraScanner();
+
+  const viewport: Viewport = {
+    panX: 12,
+    panY: 4,
+    pixelsPerMeter: 18,
+    canvasWidth: 360,
+    canvasHeight: 360,
+  };
+
+  async function requestWakeLock(): Promise<void> {
+    if ('wakeLock' in navigator) {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+      } catch {
+        // Optional
+      }
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && session !== null && wakeLock === null) {
+      void requestWakeLock();
+    }
+  });
+
+  function resizeCanvas(): void {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, rect.width);
+    canvas.height = Math.max(1, rect.height);
+    viewport.canvasWidth = canvas.width;
+    viewport.canvasHeight = canvas.height;
+    render();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  async function loadMap(raw: unknown): Promise<void> {
+    const parsed = parseVenueMap(raw);
+    if (!parsed.success) {
+      mapInfo.textContent = `Invalid map: ${parsed.error.issues[0]?.message ?? 'schema error'}`;
+      return;
+    }
+    const map = parsed.data;
+    let graph = buildRoutingGraph(map);
+    const cacheKey = buildMapCacheKey(map, graph);
+    try {
+      const cached = await loadCachedMap(cacheKey);
+      if (cached !== null) {
+        graph = cached.graph;
+      } else {
+        await saveCachedMap({ cacheKey, map, graph });
+      }
+    } catch {
+      // Cache optional
+    }
+
+    currentMap = map;
+    session = new NavSession(map, { graph });
+    activeLevelOrdinal = map.levels[0]?.ordinal ?? 0;
+    sampleCount = 0;
+    startTimeMs = performance.now();
+    mapInfo.textContent = `${map.name} (${String(map.levels.length)} levels)`;
+
+    levelSelect.innerHTML = '';
+    for (const l of [...map.levels].sort((a, b) => a.ordinal - b.ordinal)) {
+      const opt = document.createElement('option');
+      opt.value = String(l.ordinal);
+      opt.textContent = `${l.shortName}: ${l.name}`;
+      levelSelect.appendChild(opt);
+    }
+    renderPoiList();
+    render();
+  }
+
+  function renderPoiList(): void {
+    poiList.innerHTML = '';
+    if (currentMap === null) return;
+    const q = poiSearch.value.trim().toLowerCase();
+    for (const l of currentMap.levels) {
+      for (const poi of l.pois) {
+        if (
+          q.length > 0 &&
+          !poi.name.toLowerCase().includes(q) &&
+          !poi.category.toLowerCase().includes(q)
+        ) {
+          continue;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'poi-item';
+        btn.textContent = `L${String(l.ordinal)} • ${poi.name} (${poi.category})`;
+        btn.addEventListener('click', () => {
+          if (session === null) return;
+          const snap = session.setDestination(poi.id, {
+            accessibleOnly: accessibleToggle.checked,
+          });
+          void requestWakeLock();
+          updateUi(snap);
+        });
+        poiList.appendChild(btn);
+      }
+    }
+  }
+
+  function render(snap?: NavUiSnapshot): void {
+    if (currentMap === null || session === null || ctx === null) return;
+    renderNavCanvas(ctx, {
+      map: currentMap,
+      activeLevelOrdinal,
+      viewport,
+      snapshot: snap ?? session.getSnapshot(),
+      showDebug: debugToggle.checked,
+    });
+  }
+
+  function updateUi(snap: NavUiSnapshot): void {
+    if (snap.lastError !== null) {
+      guidanceCard.textContent = snap.lastError;
+    } else if (snap.state === 'arrived') {
+      guidanceCard.textContent = 'Arrived at destination!';
+    } else if (snap.currentInstruction !== null) {
+      const rel =
+        snap.relativeTurnDeg !== null ? ` (rel ${String(Math.round(snap.relativeTurnDeg))}°)` : '';
+      guidanceCard.textContent = `${snap.currentInstruction.text}${rel}`;
+    } else if (snap.estimate !== null) {
+      guidanceCard.textContent = `Localized on Level ${String(snap.estimate.levelOrdinal)}. Pick a destination.`;
+    } else {
+      guidanceCard.textContent = 'Scan a QR code to start.';
+    }
+
+    if (snap.lowConfidence) {
+      const anchors = snap.nearestQrAnchors
+        .map((n) => `${n.anchor.id} (${n.distanceM.toFixed(1)} m)`)
+        .join(', ');
+      lowConfBanner.hidden = false;
+      lowConfBanner.textContent = `Scan a nearby QR code to re-locate. Nearest: ${anchors || 'none'}`;
+    } else {
+      lowConfBanner.hidden = true;
+    }
+
+    if (snap.pendingLevelChange !== null && snap.state === 'awaiting-level-change') {
+      const p = snap.pendingLevelChange;
+      levelChangeCard.hidden = false;
+      levelChangeCard.innerHTML = '';
+      const msg = document.createElement('span');
+      msg.textContent = `Take ${p.connectorKind} to Level ${String(p.toLevelOrdinal)} `;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = `I arrived on Level ${String(p.toLevelOrdinal)}`;
+      btn.addEventListener('click', () => {
+        if (session === null) return;
+        const nextSnap = session.confirmLevelChange(
+          p.connectorId,
+          p.toLevelOrdinal,
+          (performance.now() - startTimeMs) / 1000,
+        );
+        activeLevelOrdinal = p.toLevelOrdinal;
+        levelSelect.value = String(p.toLevelOrdinal);
+        updateUi(nextSnap);
+      });
+      levelChangeCard.append(msg, btn);
+    } else {
+      levelChangeCard.hidden = true;
+    }
+
+    if (debugToggle.checked) {
+      const elapsedSec = Math.max(0.1, (performance.now() - startTimeMs) / 1000);
+      const rate = sampleCount / elapsedSec;
+      debugPanel.hidden = false;
+      debugPanel.textContent =
+        `Steps: ${String(snap.debug.stepCount)} | Step CPU: ${snap.debug.lastStepMs.toFixed(2)} ms | ` +
+        `Raw heading: ${snap.debug.rawHeadingDeg.toFixed(1)}° | Rate: ${rate.toFixed(1)} Hz | ` +
+        `Particles: ${String(snap.debug.particleCount)}`;
+    } else {
+      debugPanel.hidden = true;
+    }
+
+    render(snap);
+  }
+
+  // Periodic IndexedDB flush every 4 seconds
+  window.setInterval(() => {
+    if (session !== null && sampleCount > 0) {
+      void flushSessionLogToIdb(session.exportSessionNdjson());
+    }
+  }, 4000);
+
+  loadSampleBtn.addEventListener('click', () => {
+    void fetch('./sample-map.json')
+      .then((r) => r.json())
+      .then((data: unknown) => loadMap(data))
+      .catch((err: unknown) => {
+        mapInfo.textContent = `Failed to load sample map: ${err instanceof Error ? err.message : String(err)}`;
+      });
+  });
+
+  mapSelect.addEventListener('change', () => {
+    const file = mapSelect.files?.[0];
+    if (file === undefined) return;
+    void file.text().then((t) => loadMap(JSON.parse(t) as unknown));
+  });
+
+  poiSearch.addEventListener('input', renderPoiList);
+
+  enableSensorsBtn.addEventListener('click', () => {
+    void (async () => {
+      const motionCtor = DeviceMotionEvent as unknown as DeviceEventWithPermission;
+      const orientCtor = DeviceOrientationEvent as unknown as DeviceEventWithPermission;
+      if (typeof motionCtor.requestPermission === 'function') {
+        if ((await motionCtor.requestPermission()) !== 'granted') {
+          sensorStatus.textContent = 'Motion permission denied.';
+          return;
+        }
+      }
+      if (typeof orientCtor.requestPermission === 'function') {
+        if ((await orientCtor.requestPermission()) !== 'granted') {
+          sensorStatus.textContent = 'Orientation permission denied.';
+          return;
+        }
+      }
+
+      window.addEventListener('devicemotion', (ev) => {
+        if (session === null) return;
+        sampleCount++;
+        const t = (performance.now() - startTimeMs) / 1000;
+        const ag = ev.accelerationIncludingGravity;
+        const rr = ev.rotationRate;
+        const motionRec: RawMotionRecord = {
+          t,
+          accelIncludingGravity: [ag?.x ?? 0, ag?.y ?? 0, ag?.z ?? 0],
+          rotationRateDegPerSec: [rr?.alpha ?? null, rr?.beta ?? null, rr?.gamma ?? null],
+        };
+        const normalized = normalizeMotionSample(motionRec, latestOrientation);
+        const snap = session.onSensorSample(normalized);
+        updateUi(snap);
+      });
+
+      const handleOrient = (ev: Event, forceAbsolute: boolean): void => {
+        const o = ev as SafariOrientationEvent;
+        const rec: RawOrientationRecord = {
+          t: (performance.now() - startTimeMs) / 1000,
+          alpha: o.alpha,
+          beta: o.beta,
+          gamma: o.gamma,
+          absolute: forceAbsolute || o.absolute,
+        };
+        if (o.webkitCompassHeading !== undefined) {
+          rec.webkitCompassHeading = o.webkitCompassHeading;
+        }
+        latestOrientation = rec;
+      };
+
+      window.addEventListener('deviceorientationabsolute', (e) => {
+        handleOrient(e, true);
+      });
+      window.addEventListener('deviceorientation', (e) => {
+        handleOrient(e, false);
+      });
+
+      sensorStatus.textContent = 'Sensors active.';
+    })();
+  });
+
+  scanQrBtn.addEventListener('click', () => {
+    qrModal.hidden = false;
+    qrStatus.textContent = 'Point camera at QR anchor...';
+    void scanner.start(
+      qrVideo,
+      (payload) => {
+        qrModal.hidden = true;
+        if (session !== null) {
+          const snap = session.onQrScanned(payload, (performance.now() - startTimeMs) / 1000);
+          if (snap.estimate !== null) {
+            activeLevelOrdinal = snap.estimate.levelOrdinal;
+            levelSelect.value = String(activeLevelOrdinal);
+            viewport.panX = snap.estimate.x;
+            viewport.panY = snap.estimate.y;
+          }
+          updateUi(snap);
+        }
+      },
+      (err) => {
+        qrStatus.textContent = err;
+      },
+    );
+  });
+
+  closeQrBtn.addEventListener('click', () => {
+    scanner.stop();
+    qrModal.hidden = true;
+  });
+
+  setLevelBtn.addEventListener('click', () => {
+    if (session === null) return;
+    const ord = Number(levelSelect.value);
+    activeLevelOrdinal = ord;
+    updateUi(session.setLevel(ord, (performance.now() - startTimeMs) / 1000));
+  });
+
+  lostBtn.addEventListener('click', () => {
+    if (session !== null) updateUi(session.markLost());
+  });
+
+  recenterBtn.addEventListener('click', () => {
+    const est = session?.getSnapshot().estimate;
+    if (est !== null && est !== undefined) {
+      activeLevelOrdinal = est.levelOrdinal;
+      levelSelect.value = String(est.levelOrdinal);
+      viewport.panX = est.x;
+      viewport.panY = est.y;
+      render();
+    }
+  });
+
+  debugToggle.addEventListener('change', () => {
+    if (session !== null) updateUi(session.getSnapshot());
+  });
+
+  exportLogBtn.addEventListener('click', () => {
+    void (async () => {
+      const ndjson = session?.exportSessionNdjson() ?? (await loadSessionLogFromIdb());
+      if (ndjson === null) return;
+      const blob = new Blob([ndjson], { type: 'application/x-ndjson' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `indoornav-session-${new Date().toISOString().replace(/[:.]/g, '-')}.ndjson`;
+      a.click();
+      URL.revokeObjectURL(url);
+    })();
+  });
+
+  deleteLogBtn.addEventListener('click', () => {
+    void deleteSessionLogFromIdb().then(() => {
+      mapInfo.textContent = 'Deleted stored session log from IndexedDB.';
+    });
+  });
+
+  // Touch/mouse pan & zoom on canvas
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  canvas.addEventListener('pointerdown', (ev) => {
+    dragging = true;
+    lastX = ev.clientX;
+    lastY = ev.clientY;
+  });
+  window.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    const dx = ev.clientX - lastX;
+    const dy = ev.clientY - lastY;
+    lastX = ev.clientX;
+    lastY = ev.clientY;
+    viewport.panX -= dx / viewport.pixelsPerMeter;
+    viewport.panY += dy / viewport.pixelsPerMeter;
+    render();
+  });
+  window.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+  canvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const before = screenToMeters(ev.clientX - rect.left, ev.clientY - rect.top, viewport);
+    viewport.pixelsPerMeter = Math.max(
+      5,
+      Math.min(100, viewport.pixelsPerMeter * (ev.deltaY < 0 ? 1.1 : 0.9)),
+    );
+    const after = screenToMeters(ev.clientX - rect.left, ev.clientY - rect.top, viewport);
+    viewport.panX += before[0] - after[0];
+    viewport.panY += before[1] - after[1];
+    render();
+  });
+
+  resizeCanvas();
+  // Auto-load bundled sample map for instant offline usability
+  void fetch('./sample-map.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP error'))))
+    .then((data: unknown) => loadMap(data))
+    .catch(() => {
+      // Offline or no sample
+    });
+}

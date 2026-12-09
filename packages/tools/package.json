@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "bin": {
-    "eval-log": "./dist/eval-log.js"
+    "eval-log": "./dist/eval-log.js",
+    "summarize-log": "./dist/summarize-log-cli.js",
+    "field-report": "./dist/field-report-cli.js",
+    "tune": "./dist/tune-cli.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

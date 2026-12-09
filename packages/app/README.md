@@ -1,49 +1,29 @@
-# IndoorNav Sensor Recorder (`packages/app`)
+# IndoorNav PWA (`packages/app`)
 
-Minimal Vite + TypeScript PWA for recording real phone IMU/compass walks in NDJSON (`2.0.0`) format for offline evaluation with `@indoor-nav/tools`.
+Phone-first indoor navigation PWA (default view) plus the raw sensor recorder (`#recorder`).
+
+## Privacy
+
+**No data leaves your device.** All map parsing, graph building, routing, QR decoding, and particle-filter positioning run 100% locally on your phone. Recorded session logs contain motion sensor data and are stored only in local IndexedDB until you export or delete them.
 
 ## Why HTTPS Is Required
 
-Browsers restrict `DeviceMotionEvent`, `DeviceOrientationEvent`, and `Screen Wake Lock` to **secure contexts** (`https://` or `http://localhost`). When opening the app on a phone over your local network, plain `http://192.168.x.x` will silently withhold sensor events.
+Browsers restrict `DeviceMotionEvent`, `DeviceOrientationEvent`, `getUserMedia` (camera QR scanning), and `Screen Wake Lock` to **secure contexts** (`https://` or `http://localhost`).
 
-## Option A: Local HTTPS (Same Wi-Fi)
+## Testing on a Real Phone
 
-1. Start the Vite dev server (configured with `@vitejs/plugin-basic-ssl` and `--host`):
-   ```bash
-   pnpm --filter @indoor-nav/app dev
-   ```
-2. Open `https://<your-laptop-lan-ip>:5173` on your phone.
-3. Accept the self-signed certificate warning once, then tap **Enable sensors**.
+- **Local HTTPS**: `pnpm --filter @indoor-nav/app dev` (uses `@vitejs/plugin-basic-ssl` on port `5173`).
+- **HTTPS Tunnel**: `cloudflared tunnel --url https://localhost:5173 --no-tls-verify`.
+- **Static HTTPS (GitHub Pages / Netlify)**:
+  ```bash
+  pnpm --filter @indoor-nav/core build
+  pnpm --filter @indoor-nav/app build
+  ```
+  Deploy `packages/app/dist/`. Asset paths and `sw.js` use relative `./` URLs so it works under a GitHub Pages subpath.
 
-## Option B: HTTPS Tunnel (No Certificate Warning)
+## Airplane-Mode Offline Test
 
-Use a tunnel such as Cloudflare Tunnel or ngrok pointing at the local dev server:
-
-```bash
-cloudflared tunnel --url https://localhost:5173 --no-tls-verify
-```
-
-Open the generated `https://*.trycloudflare.com` URL on your phone.
-
-## Option C: Deploy to a Static HTTPS Host (GitHub Pages / Netlify)
-
-Build the static bundle:
-
-```bash
-pnpm --filter @indoor-nav/core build
-pnpm --filter @indoor-nav/app build
-```
-
-Deploy `packages/app/dist/` to any static HTTPS host:
-
-- **Netlify**: drag-and-drop `packages/app/dist/` in the Netlify dashboard, or run `netlify deploy --prod --dir=packages/app/dist`.
-- **GitHub Pages**: publish `packages/app/dist/` to `gh-pages` (setting `base` in `vite.config.ts` if hosted under a repo subpath).
-
-## Recording Protocol
-
-1. Load your venue map `.json` and enter your phone model.
-2. Tap **Enable sensors** (grants iOS motion/orientation permission).
-3. Hold the phone roughly flat in front of you and tap **Hold still 3s & Start** (keep still for the 3 s gravity & gyro-bias calibration).
-4. Tap **Anchor scan** when scanning a starting QR marker.
-5. Walk naturally; at each ground-truth **Checkpoint**, pause still for ~2 seconds on the marker before tapping **Checkpoint (POI)**.
-6. Tap **Stop** and export/share the `.ndjson` file for offline evaluation via `eval-log`.
+1. Open the deployed HTTPS URL on your phone once while online.
+2. Tap **Load Sample Building** (or import your own `.json` map) so the `VenueMap` and `RoutingGraph` are cached in IndexedDB.
+3. Enable **Airplane Mode** on your phone and reload the page.
+4. Verify the app shell loads from `sw.js`, the map renders offline, QR scanning (`jsQR`) localizes you, and turn-by-turn routing works with zero network requests.

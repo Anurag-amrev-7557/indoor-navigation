@@ -27,7 +27,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['eslint.config.mjs', 'vitest.config.ts'],
+    files: ['eslint.config.mjs', 'vitest.config.ts', 'packages/app/scripts/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
   },
 );

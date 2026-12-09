@@ -3,3 +3,8 @@ dist/
 coverage/
 .DS_Store
 *.tsbuildinfo
+recordings/
+private-maps/
+reports/
+*.ndjson
+!**/fixtures/**/*.ndjson

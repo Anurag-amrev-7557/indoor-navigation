@@ -75,7 +75,10 @@ export function importVenueMapJson(
   try {
     raw = JSON.parse(jsonText) as unknown;
   } catch (err) {
-    return { ok: false, error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}` };
+    return {
+      ok: false,
+      error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
   }
 
   const parsed = parseVenueMap(raw);
@@ -116,7 +119,10 @@ export function importProjectJson(
   try {
     raw = JSON.parse(jsonText) as unknown;
   } catch (err) {
-    return { ok: false, error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}` };
+    return {
+      ok: false,
+      error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
   }
 
   if (typeof raw !== 'object' || raw === null) {

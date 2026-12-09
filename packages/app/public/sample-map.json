@@ -1,0 +1,337 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "venue-sample-building",
+  "name": "Sample Two-Floor Office Building",
+  "origin": {
+    "lat": 37.7749,
+    "lng": -122.4194,
+    "bearingDeg": 0
+  },
+  "levels": [
+    {
+      "id": "level-0",
+      "ordinal": 0,
+      "name": "Ground Floor",
+      "shortName": "G",
+      "floorplanImage": {
+        "path": "floorplans/ground.png",
+        "metersPerPixel": 0.05,
+        "origin": [0, -4]
+      },
+      "walkableAreas": [
+        {
+          "id": "l0-lobby",
+          "name": "Main Lobby",
+          "kind": "lobby",
+          "outer": [
+            [0, 0],
+            [10, 0],
+            [10, 8],
+            [0, 8]
+          ],
+          "holes": [
+            [
+              [4, 3],
+              [5, 3],
+              [5, 4],
+              [4, 4]
+            ]
+          ]
+        },
+        {
+          "id": "l0-corridor",
+          "name": "Ground Corridor",
+          "kind": "corridor",
+          "outer": [
+            [10, 2],
+            [26, 2],
+            [26, 6],
+            [10, 6]
+          ]
+        },
+        {
+          "id": "l0-room-1",
+          "name": "Reception Office",
+          "kind": "room",
+          "outer": [
+            [10, 6],
+            [18, 6],
+            [18, 12],
+            [10, 12]
+          ]
+        },
+        {
+          "id": "l0-room-2",
+          "name": "Cafe",
+          "kind": "room",
+          "outer": [
+            [18, 6],
+            [26, 6],
+            [26, 12],
+            [18, 12]
+          ]
+        },
+        {
+          "id": "l0-room-3",
+          "name": "Security",
+          "kind": "room",
+          "outer": [
+            [10, -4],
+            [18, -4],
+            [18, 2],
+            [10, 2]
+          ]
+        },
+        {
+          "id": "l0-room-4",
+          "name": "Restrooms",
+          "kind": "room",
+          "outer": [
+            [18, -4],
+            [26, -4],
+            [26, 2],
+            [18, 2]
+          ]
+        }
+      ],
+      "openings": [
+        {
+          "id": "l0-door-1",
+          "kind": "door",
+          "line": [
+            [13, 6],
+            [14.2, 6]
+          ],
+          "connects": ["l0-corridor", "l0-room-1"]
+        },
+        {
+          "id": "l0-door-2",
+          "kind": "door",
+          "line": [
+            [21, 6],
+            [22.2, 6]
+          ],
+          "connects": ["l0-corridor", "l0-room-2"]
+        },
+        {
+          "id": "l0-door-3",
+          "kind": "door",
+          "line": [
+            [13, 2],
+            [14.2, 2]
+          ],
+          "connects": ["l0-corridor", "l0-room-3"]
+        },
+        {
+          "id": "l0-door-4",
+          "kind": "door",
+          "line": [
+            [21, 2],
+            [22.2, 2]
+          ],
+          "connects": ["l0-corridor", "l0-room-4"]
+        }
+      ],
+      "pois": [
+        {
+          "id": "poi-l0-lobby",
+          "name": "Information Desk",
+          "category": "info",
+          "position": [2, 4]
+        },
+        {
+          "id": "poi-l0-cafe",
+          "name": "Lobby Cafe",
+          "category": "food",
+          "position": [22, 9],
+          "openingId": "l0-door-2"
+        },
+        {
+          "id": "poi-l0-restrooms",
+          "name": "Restrooms",
+          "category": "restroom",
+          "position": [22, -1],
+          "openingId": "l0-door-4"
+        }
+      ]
+    },
+    {
+      "id": "level-1",
+      "ordinal": 1,
+      "name": "First Floor",
+      "shortName": "1",
+      "walkableAreas": [
+        {
+          "id": "l1-lobby",
+          "name": "Upper Landing",
+          "kind": "lobby",
+          "outer": [
+            [0, 0],
+            [10, 0],
+            [10, 8],
+            [0, 8]
+          ]
+        },
+        {
+          "id": "l1-corridor",
+          "name": "First Floor Corridor",
+          "kind": "corridor",
+          "outer": [
+            [10, 2],
+            [26, 2],
+            [26, 6],
+            [10, 6]
+          ]
+        },
+        {
+          "id": "l1-room-1",
+          "name": "Conference Room A",
+          "kind": "room",
+          "outer": [
+            [10, 6],
+            [18, 6],
+            [18, 12],
+            [10, 12]
+          ]
+        },
+        {
+          "id": "l1-room-2",
+          "name": "Conference Room B",
+          "kind": "room",
+          "outer": [
+            [18, 6],
+            [26, 6],
+            [26, 12],
+            [18, 12]
+          ]
+        },
+        {
+          "id": "l1-room-3",
+          "name": "Engineering",
+          "kind": "room",
+          "outer": [
+            [10, -4],
+            [18, -4],
+            [18, 2],
+            [10, 2]
+          ]
+        },
+        {
+          "id": "l1-room-4",
+          "name": "Design Studio",
+          "kind": "room",
+          "outer": [
+            [18, -4],
+            [26, -4],
+            [26, 2],
+            [18, 2]
+          ]
+        }
+      ],
+      "openings": [
+        {
+          "id": "l1-door-1",
+          "kind": "door",
+          "line": [
+            [13, 6],
+            [14.2, 6]
+          ],
+          "connects": ["l1-corridor", "l1-room-1"]
+        },
+        {
+          "id": "l1-door-2",
+          "kind": "door",
+          "line": [
+            [21, 6],
+            [22.2, 6]
+          ],
+          "connects": ["l1-corridor", "l1-room-2"]
+        },
+        {
+          "id": "l1-door-3",
+          "kind": "door",
+          "line": [
+            [13, 2],
+            [14.2, 2]
+          ],
+          "connects": ["l1-corridor", "l1-room-3"]
+        },
+        {
+          "id": "l1-door-4",
+          "kind": "door",
+          "line": [
+            [21, 2],
+            [22.2, 2]
+          ],
+          "connects": ["l1-corridor", "l1-room-4"]
+        }
+      ],
+      "pois": [
+        {
+          "id": "poi-l1-conf-a",
+          "name": "Conference Room A",
+          "category": "meeting",
+          "position": [14, 9],
+          "openingId": "l1-door-1"
+        },
+        {
+          "id": "poi-l1-eng",
+          "name": "Engineering Bay",
+          "category": "office",
+          "position": [14, -1],
+          "openingId": "l1-door-3"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "conn-stairs-main",
+      "kind": "stairs",
+      "name": "Main Staircase",
+      "accessible": false,
+      "nodes": [
+        {
+          "levelOrdinal": 0,
+          "position": [2, 1.5]
+        },
+        {
+          "levelOrdinal": 1,
+          "position": [2, 1.5]
+        }
+      ]
+    },
+    {
+      "id": "conn-lift-main",
+      "kind": "lift",
+      "name": "Main Lift",
+      "accessible": true,
+      "nodes": [
+        {
+          "levelOrdinal": 0,
+          "position": [8, 6.5]
+        },
+        {
+          "levelOrdinal": 1,
+          "position": [8, 6.5]
+        }
+      ]
+    }
+  ],
+  "qrAnchors": [
+    {
+      "id": "qr-l0-entrance",
+      "levelOrdinal": 0,
+      "position": [0.5, 4],
+      "headingDeg": 90,
+      "payload": "indoornav://sample-building/l0/entrance"
+    },
+    {
+      "id": "qr-l1-lift",
+      "levelOrdinal": 1,
+      "position": [8, 5.5],
+      "headingDeg": 180,
+      "payload": "indoornav://sample-building/l1/lift"
+    }
+  ]
+}

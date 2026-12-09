@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.build.json && vite build",
+    "build": "tsc -p tsconfig.build.json && vite build && node scripts/generate-sw.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@indoor-nav/core": "workspace:*"
+    "@indoor-nav/core": "workspace:*",
+    "jsqr": "1.4.0"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "2.3.0",

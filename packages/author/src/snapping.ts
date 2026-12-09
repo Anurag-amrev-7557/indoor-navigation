@@ -35,11 +35,7 @@ function projectOntoSegment(p: Point2D, a: Point2D, b: Point2D): { point: Point2
   return { point: proj, dist: distance(p, proj) };
 }
 
-function ringBboxContains(
-  ring: readonly Point2D[],
-  p: Point2D,
-  tol: number,
-): boolean {
+function ringBboxContains(ring: readonly Point2D[], p: Point2D, tol: number): boolean {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -50,12 +46,7 @@ function ringBboxContains(
     if (x > maxX) maxX = x;
     if (y > maxY) maxY = y;
   }
-  return (
-    p[0] >= minX - tol &&
-    p[0] <= maxX + tol &&
-    p[1] >= minY - tol &&
-    p[1] <= maxY + tol
-  );
+  return p[0] >= minX - tol && p[0] <= maxX + tol && p[1] >= minY - tol && p[1] <= maxY + tol;
 }
 
 /**
@@ -79,14 +70,28 @@ export function snapPoint(
     let bestEdgeDist = options.toleranceM;
     let bestEdge: SnapResult | null = null;
 
-    const checkRing = (
-      areaId: string,
-      ring: readonly Point2D[],
-      ringType: 'outer' | 'hole',
-      holeIndex?: number,
-    ): void => {
+    const rings: {
+      areaId: string;
+      ring: readonly Point2D[];
+      ringType: 'outer' | 'hole';
+      holeIndex?: number;
+    }[] = [];
+
+    for (const area of areas) {
+      rings.push({ areaId: area.id, ring: area.outer, ringType: 'outer' });
+      if (area.holes !== undefined) {
+        for (let h = 0; h < area.holes.length; h++) {
+          const hole = area.holes[h];
+          if (hole !== undefined) {
+            rings.push({ areaId: area.id, ring: hole, ringType: 'hole', holeIndex: h });
+          }
+        }
+      }
+    }
+
+    for (const { areaId, ring, ringType, holeIndex } of rings) {
       if (!ringBboxContains(ring, raw, options.toleranceM)) {
-        return;
+        continue;
       }
       const n = ring.length;
       for (let i = 0; i < n; i++) {
@@ -115,18 +120,6 @@ export function snapPoint(
             res.holeIndex = holeIndex;
           }
           bestEdge = res;
-        }
-      }
-    };
-
-    for (const area of areas) {
-      checkRing(area.id, area.outer, 'outer');
-      if (area.holes !== undefined) {
-        for (let h = 0; h < area.holes.length; h++) {
-          const hole = area.holes[h];
-          if (hole !== undefined) {
-            checkRing(area.id, hole, 'hole', h);
-          }
         }
       }
     }

@@ -5,6 +5,7 @@ import type {
   Opening,
   Poi,
   Point2D,
+  QrAnchor,
   VenueMap,
   WalkablePolygon,
 } from '@indoor-nav/core';
@@ -72,11 +73,7 @@ export class CommandHistory {
   }
 }
 
-function updateLevel(
-  map: VenueMap,
-  ordinal: number,
-  updater: (level: Level) => Level,
-): VenueMap {
+function updateLevel(map: VenueMap, ordinal: number, updater: (level: Level) => Level): VenueMap {
   return {
     ...map,
     levels: map.levels.map((l) => (l.ordinal === ordinal ? updater(l) : l)),
@@ -461,9 +458,7 @@ export class AddConnectorCommand implements EditorCommand {
     if (exists) {
       return {
         ...map,
-        connectors: map.connectors.map((c) =>
-          c.id === this.connector.id ? this.connector : c,
-        ),
+        connectors: map.connectors.map((c) => (c.id === this.connector.id ? this.connector : c)),
       };
     }
     return { ...map, connectors: [...map.connectors, this.connector] };
@@ -507,5 +502,98 @@ export class DeleteEntityCommand implements EditorCommand {
 
   undo(map: VenueMap): VenueMap {
     return this.snapshot ?? map;
+  }
+}
+
+/**
+ * Adds a `QrAnchor` to the venue.
+ */
+export class AddQrAnchorCommand implements EditorCommand {
+  readonly description: string;
+  private readonly anchor: QrAnchor;
+
+  constructor(anchor: QrAnchor) {
+    this.anchor = anchor;
+    this.description = `Add QR anchor ${anchor.id}`;
+  }
+
+  execute(map: VenueMap): VenueMap {
+    return { ...map, qrAnchors: [...map.qrAnchors, this.anchor] };
+  }
+
+  undo(map: VenueMap): VenueMap {
+    return { ...map, qrAnchors: map.qrAnchors.filter((q) => q.id !== this.anchor.id) };
+  }
+}
+
+/**
+ * Updates `headingDeg` on an existing `QrAnchor`.
+ */
+export class SetQrHeadingCommand implements EditorCommand {
+  readonly description = 'Update QR anchor heading';
+  private readonly anchorId: string;
+  private readonly nextHeadingDeg: number;
+  private prevHeadingDeg = 0;
+
+  constructor(anchorId: string, nextHeadingDeg: number) {
+    this.anchorId = anchorId;
+    this.nextHeadingDeg = ((nextHeadingDeg % 360) + 360) % 360;
+  }
+
+  execute(map: VenueMap): VenueMap {
+    return {
+      ...map,
+      qrAnchors: map.qrAnchors.map((q) => {
+        if (q.id !== this.anchorId) return q;
+        this.prevHeadingDeg = q.headingDeg;
+        return { ...q, headingDeg: this.nextHeadingDeg };
+      }),
+    };
+  }
+
+  undo(map: VenueMap): VenueMap {
+    return {
+      ...map,
+      qrAnchors: map.qrAnchors.map((q) =>
+        q.id === this.anchorId ? { ...q, headingDeg: this.prevHeadingDeg } : q,
+      ),
+    };
+  }
+}
+
+/**
+ * Renames a `QrAnchor` ID (and optionally its payload).
+ */
+export class RenameQrAnchorCommand implements EditorCommand {
+  readonly description = 'Rename QR anchor';
+  private readonly prevId: string;
+  private readonly nextId: string;
+  private readonly nextPayload: string;
+  private prevPayload = '';
+
+  constructor(prevId: string, nextId: string, nextPayload: string) {
+    this.prevId = prevId;
+    this.nextId = nextId;
+    this.nextPayload = nextPayload;
+  }
+
+  execute(map: VenueMap): VenueMap {
+    return {
+      ...map,
+      qrAnchors: map.qrAnchors.map((q) => {
+        if (q.id !== this.prevId) return q;
+        this.prevPayload = q.payload;
+        return { ...q, id: this.nextId, payload: this.nextPayload };
+      }),
+    };
+  }
+
+  undo(map: VenueMap): VenueMap {
+    return {
+      ...map,
+      qrAnchors: map.qrAnchors.map((q) =>
+        q.id === this.nextId ? { ...q, id: this.prevId, payload: this.prevPayload } : q,
+      ),
+    };
   }
 }

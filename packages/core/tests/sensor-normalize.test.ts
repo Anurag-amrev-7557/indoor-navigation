@@ -46,6 +46,40 @@ describe('sensor-normalize', () => {
     expect(est.getHeadingDeg()).toBeCloseTo(90, 4);
   });
 
+  it('calibrates tilted phone stillness (gravity split across axes) and preserves gyro yaw projection', () => {
+    // Synthetic Android phone tilted 45 deg up: gravity split across +y and +z
+    const g45 = 9.81 * Math.SQRT1_2;
+    const androidTilted: RawMotionRecord[] = [
+      { t: 0.0, accelIncludingGravity: [0, g45, g45], rotationRateDegPerSec: [0, 0, 0] },
+      { t: 0.02, accelIncludingGravity: [0, g45, g45], rotationRateDegPerSec: [0, 0, 0] },
+    ];
+    const cal = calibrateStillness(androidTilted);
+    expect(cal.gravitySignZ).toBe(-1);
+    expect(cal.gravityMean[1]).toBeCloseTo(-g45, 2);
+    expect(cal.gravityMean[2]).toBeCloseTo(-g45, 2);
+
+    // Pure clockwise yaw around world vertical while tilted 45 deg projects onto both y and z gyro axes
+    // At 90 deg/s clockwise = pi/2 rad/s, gyro vector along downward gravity is (pi/2) * [0, -1/sqrt(2), -1/sqrt(2)]
+    const yawDegPerSec = 90;
+    const comp = yawDegPerSec * Math.SQRT1_2;
+    const rotating: RawMotionRecord = {
+      t: 1.0,
+      accelIncludingGravity: [0, g45, g45],
+      // rotationRateDegPerSec is [alpha(z), beta(x), gamma(y)]
+      rotationRateDegPerSec: [-comp, 0, -comp],
+    };
+    const tilted0 = androidTilted[0];
+    if (tilted0 === undefined) {
+      throw new Error('Expected tilted sample');
+    }
+    const norm0 = normalizeMotionSample(tilted0, undefined, cal);
+    const norm1 = normalizeMotionSample(rotating, undefined, cal);
+    const est = new HeadingEstimator({ initialHeadingDeg: 0, compassGain: 0 });
+    est.update(norm0);
+    est.update(norm1);
+    expect(est.getHeadingDeg()).toBeCloseTo(90, 1);
+  });
+
   it('computes tilt-aware compass headings and ignores non-absolute Android events without webkitCompassHeading', () => {
     // Non-absolute relative orientation on Android -> undefined
     const relativeAndroid: RawOrientationRecord = {

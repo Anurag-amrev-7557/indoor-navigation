@@ -162,3 +162,17 @@ export type {
 
 export { computeWalkMetrics } from './metrics.js';
 export type { WalkMetrics } from './metrics.js';
+
+export { formatQrPayload, parseQrPayload } from './qr-payload.js';
+
+export { headingVectorOnScreen, metersToScreen, screenToMeters } from './viewport.js';
+export type { Viewport } from './viewport.js';
+
+export { NavSession } from './nav-session.js';
+export type {
+  NavSessionOptions,
+  NavSessionState,
+  NavUiSnapshot,
+  NearestQrSuggestion,
+  PendingLevelChange,
+} from './nav-session.js';

@@ -100,8 +100,9 @@ export function calibrateStillness(
     sumGz += rAlpha;
   }
 
+  const meanAy = sumAy / n;
   const meanAz = sumAz / n;
-  const gravitySignZ: 1 | -1 = meanAz > 0 ? -1 : 1;
+  const gravitySignZ: 1 | -1 = Math.abs(meanAz) > 0.5 ? (meanAz > 0 ? -1 : 1) : meanAy > 0 ? -1 : 1;
   const firstT = motionSamples[0]?.t ?? 0;
   const lastT = motionSamples[n - 1]?.t ?? 0;
 

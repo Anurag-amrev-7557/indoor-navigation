@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IndoorNav Map Author</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: #0f172a;
+        color: #f8fafc;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        height: 100vh;
+        overflow: hidden;
+      }
+      aside {
+        background: #1e293b;
+        padding: 12px;
+        overflow-y: auto;
+        border-right: 1px solid #334155;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      h1 {
+        font-size: 1.05rem;
+        margin: 0;
+      }
+      h2 {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #93c5fd;
+        margin: 6px 0 4px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button,
+      select,
+      input {
+        font-size: 0.85rem;
+        padding: 5px 8px;
+        border-radius: 5px;
+        border: 1px solid #475569;
+        background: #0f172a;
+        color: #f8fafc;
+      }
+      button {
+        background: #2563eb;
+        border-color: #2563eb;
+        cursor: pointer;
+      }
+      button.active {
+        background: #0284c7;
+        outline: 2px solid #38bdf8;
+      }
+      button.secondary {
+        background: #334155;
+        border-color: #475569;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: crosshair;
+      }
+      .status {
+        font-size: 0.8rem;
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <h1>IndoorNav Author</h1>
+
+      <div class="row">
+        <button id="undoBtn" class="secondary" type="button">Undo</button>
+        <button id="redoBtn" class="secondary" type="button">Redo</button>
+        <button id="deleteBtn" class="secondary" type="button">Delete</button>
+      </div>
+
+      <h2>Levels</h2>
+      <div class="row">
+        <select id="levelSelect" style="flex: 1"></select>
+        <button id="addLevelBtn" type="button">+ Level</button>
+      </div>
+      <div class="row">
+        <button id="renameLevelBtn" class="secondary" type="button">Rename</button>
+        <input id="floorplanInput" type="file" accept="image/*" style="width: 100%" />
+      </div>
+
+      <h2>Tools</h2>
+      <div class="row" id="toolBar">
+        <button data-tool="select" class="active" type="button">Select/Drag</button>
+        <button data-tool="calibrate" type="button">Calibrate Scale</button>
+        <button data-tool="draw-polygon" type="button">Polygon</button>
+        <button data-tool="draw-hole" type="button">Hole</button>
+        <button data-tool="draw-opening" type="button">Opening</button>
+        <button data-tool="place-poi" type="button">POI</button>
+        <button data-tool="place-connector" type="button">Connector</button>
+        <button data-tool="place-qr" type="button">QR Anchor</button>
+      </div>
+      <div class="row">
+        <label class="status"><input type="checkbox" id="snapVertEdge" checked /> Snap V/E</label>
+        <label class="status"><input type="checkbox" id="snapGrid" /> Grid (0.5m)</label>
+      </div>
+      <button id="splitEdgeBtn" class="secondary" type="button" disabled>Split Edge Here</button>
+
+      <h2>Connector Settings</h2>
+      <div class="row">
+        <select id="connKind">
+          <option value="stairs">Stairs</option>
+          <option value="lift">Lift</option>
+          <option value="escalator">Escalator</option>
+          <option value="ramp">Ramp</option>
+        </select>
+        <label class="status"
+          ><input type="checkbox" id="connAccessible" checked /> Accessible</label
+        >
+      </div>
+      <div class="row">
+        <select id="activeConnSelect" style="flex: 1"></select>
+      </div>
+
+      <h2>QR Anchors &amp; Sheet</h2>
+      <div class="row">
+        <button id="renameQrBtn" class="secondary" type="button" disabled>Rename QR</button>
+        <select id="qrSizeSelect">
+          <option value="8">8 &times; 8 cm</option>
+          <option value="10">10 &times; 10 cm</option>
+          <option value="12">12 &times; 12 cm</option>
+        </select>
+        <button id="qrSheetBtn" type="button">Print QR Sheet</button>
+      </div>
+
+      <h2>Import / Export</h2>
+      <div class="row">
+        <button id="exportMapBtn" type="button">Export VenueMap</button>
+        <button id="exportProjBtn" class="secondary" type="button">Export Project</button>
+      </div>
+      <label class="status">Import JSON / Project:</label>
+      <input id="importInput" type="file" accept=".json,application/json" />
+
+      <h2>Validation</h2>
+      <div id="validationSummary" class="status">Checking...</div>
+      <div id="validationList" style="display: flex; flex-direction: column; gap: 4px"></div>
+
+      <h2>Route Preview</h2>
+      <div class="row">
+        <select id="routeFromSelect" style="flex: 1"></select>
+        <select id="routeToSelect" style="flex: 1"></select>
+      </div>
+      <div class="row">
+        <button id="previewRouteBtn" type="button">Preview Route</button>
+        <button id="clearRouteBtn" class="secondary" type="button">Clear</button>
+      </div>
+      <div id="routeSteps" class="status"></div>
+
+      <div id="statusMsg" class="status">Ready.</div>
+    </aside>
+
+    <main>
+      <canvas id="canvas"></canvas>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

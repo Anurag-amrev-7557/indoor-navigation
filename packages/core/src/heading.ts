@@ -13,6 +13,8 @@ export interface HeadingEstimatorOptions {
    * subtracted from raw compass headings to align compass north with map `+y`.
    */
   mapNorthOffsetDeg?: number;
+  /** Duration in seconds that pitch must stay within ±30° of flat after a QR scan. Default `1.0`. */
+  carryPoseHoldSec?: number;
 }
 
 function wrapAngleRad(rad: number): number {
@@ -49,9 +51,24 @@ function extractYawRateRadPerSec(sample: RawSensorSample): number {
   return -gz;
 }
 
+function isNearFlatCarryPose(sample: RawSensorSample): boolean {
+  if (sample.orientation?.beta !== undefined) {
+    return Math.abs(sample.orientation.beta) <= 30;
+  }
+  if (sample.gravity !== undefined) {
+    const [gx, gy, gz] = sample.gravity;
+    const norm = Math.hypot(gx, gy, gz);
+    if (norm > 1e-3) {
+      // cos(30 deg) ≈ 0.866
+      return Math.abs(gz) / norm >= Math.cos((30 * Math.PI) / 180);
+    }
+  }
+  return true;
+}
+
 /**
  * Complementary-filter heading estimator fusing timestamp-integrated gyro yaw
- * with low-gain compass corrections and absolute anchor resets.
+ * with low-gain compass corrections and scan-pose-aware absolute anchor resets.
  *
  * All headings use the clockwise compass convention (`0°` = map `+y`, `90°` = map `+x`).
  */
@@ -59,37 +76,67 @@ export class HeadingEstimator {
   private headingRad: number;
   private readonly compassGain: number;
   private readonly mapNorthOffsetDeg: number;
+  private readonly carryPoseHoldSec: number;
   private lastT: number | null = null;
+
+  private awaitingCarryPose = false;
+  private carryPoseStableSec = 0;
+  private compassOffsetRad = 0;
 
   /**
    * Creates a `HeadingEstimator`.
    *
-   * @param options - Initial heading, compass gain, and map north offset.
+   * @param options - Initial heading, compass gain, map north offset, and carry-pose hold.
    */
   constructor(options?: HeadingEstimatorOptions) {
     this.headingRad = wrapAngleRad(((options?.initialHeadingDeg ?? 0) * Math.PI) / 180);
     this.compassGain = options?.compassGain ?? 0.02;
     this.mapNorthOffsetDeg = options?.mapNorthOffsetDeg ?? 0;
+    this.carryPoseHoldSec = options?.carryPoseHoldSec ?? 1.0;
   }
 
   /**
    * Updates the heading estimate from a `RawSensorSample` using its timestamp `t`.
+   * During scan-pose hold (after an upright QR scan), integrates gyro-only until the
+   * phone returns within ±30° of flat for `carryPoseHoldSec`.
    *
-   * @param sample - Raw IMU + optional compass/gravity sample.
+   * @param sample - Raw IMU + optional compass/gravity/orientation sample.
    * @returns Current estimated heading in radians `[0, 2π)` clockwise from map `+y`.
    */
   update(sample: RawSensorSample): number {
+    let dt = 0;
     if (this.lastT !== null) {
-      const dt = Math.max(0, sample.t - this.lastT);
+      dt = Math.max(0, sample.t - this.lastT);
       const yawRate = extractYawRateRadPerSec(sample);
       this.headingRad = wrapAngleRad(this.headingRad + yawRate * dt);
     }
     this.lastT = sample.t;
 
+    if (this.awaitingCarryPose) {
+      if (isNearFlatCarryPose(sample)) {
+        this.carryPoseStableSec += dt;
+        if (this.carryPoseStableSec >= this.carryPoseHoldSec) {
+          this.awaitingCarryPose = false;
+          if (sample.compassHeadingDeg !== undefined) {
+            const mapCompassRad = wrapAngleRad(
+              ((sample.compassHeadingDeg - this.mapNorthOffsetDeg) * Math.PI) / 180,
+            );
+            this.compassOffsetRad = shortestSignedAngleRad(mapCompassRad, this.headingRad);
+          }
+        }
+      } else {
+        this.carryPoseStableSec = 0;
+      }
+      return this.headingRad;
+    }
+
     if (sample.compassHeadingDeg !== undefined && this.compassGain > 0) {
       const mapCompassDeg = sample.compassHeadingDeg - this.mapNorthOffsetDeg;
       const compassRad = wrapAngleRad((mapCompassDeg * Math.PI) / 180);
-      const diff = shortestSignedAngleRad(this.headingRad, compassRad);
+      // Gradually decay compassOffsetRad back toward 0 while fusing compass
+      this.compassOffsetRad *= 1 - this.compassGain * 0.5;
+      const adjustedCompassRad = wrapAngleRad(compassRad + this.compassOffsetRad);
+      const diff = shortestSignedAngleRad(this.headingRad, adjustedCompassRad);
       this.headingRad = wrapAngleRad(this.headingRad + this.compassGain * diff);
     }
 
@@ -98,11 +145,24 @@ export class HeadingEstimator {
 
   /**
    * Applies an absolute heading correction (e.g. from a scanned QR anchor).
+   * When `scanPose` is `true`, enters gyro-only hold until the phone returns to carry pose.
    *
    * @param headingDeg - Known heading in degrees clockwise from map `+y`.
+   * @param options - Optional `{ scanPose: true }` for upright QR scans.
    */
-  applyAbsoluteCorrection(headingDeg: number): void {
+  applyAbsoluteCorrection(headingDeg: number, options?: { scanPose?: boolean }): void {
     this.headingRad = wrapAngleRad((headingDeg * Math.PI) / 180);
+    if (options?.scanPose) {
+      this.awaitingCarryPose = true;
+      this.carryPoseStableSec = 0;
+    }
+  }
+
+  /**
+   * Returns `true` while waiting for the phone to return to flat carry pose after a QR scan.
+   */
+  isInScanPoseHold(): boolean {
+    return this.awaitingCarryPose;
   }
 
   /**

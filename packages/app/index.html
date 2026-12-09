@@ -3,118 +3,218 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>IndoorNav — Sensor Recorder</title>
+    <title>IndoorNav</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <style>
+      * {
+        box-sizing: border-box;
+      }
       body {
         font-family:
           system-ui,
           -apple-system,
           sans-serif;
-        max-width: 640px;
+        max-width: 680px;
         margin: 0 auto;
-        padding: 16px;
+        padding: 12px;
         background: #0f172a;
         color: #f8fafc;
       }
       section {
         background: #1e293b;
         border-radius: 10px;
-        padding: 14px;
-        margin-bottom: 12px;
+        padding: 12px;
+        margin-bottom: 10px;
       }
       h1 {
-        font-size: 1.25rem;
-        margin: 0 0 12px;
+        font-size: 1.2rem;
+        margin: 0 0 8px;
       }
       h2 {
-        font-size: 1rem;
-        margin: 0 0 8px;
+        font-size: 0.95rem;
+        margin: 0 0 6px;
         color: #93c5fd;
       }
       button,
       select,
       input {
-        font-size: 1rem;
-        padding: 8px 12px;
+        font-size: 0.95rem;
+        padding: 7px 10px;
         border-radius: 6px;
         border: 1px solid #475569;
         background: #0f172a;
         color: #f8fafc;
-        margin: 4px 4px 4px 0;
+        margin: 3px 3px 3px 0;
       }
       button {
         background: #2563eb;
         border-color: #2563eb;
         cursor: pointer;
       }
-      button:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
       button.danger {
         background: #dc2626;
         border-color: #dc2626;
       }
+      button.poi-item {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: #0f172a;
+        border-color: #334155;
+      }
       .muted {
         color: #94a3b8;
-        font-size: 0.875rem;
+        font-size: 0.82rem;
       }
-      .stat {
-        font-variant-numeric: tabular-nums;
+      .banner {
+        background: #7c2d12;
+        border: 1px solid #f97316;
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 8px;
+      }
+      .card {
+        background: #0c4a6e;
+        border: 1px solid #38bdf8;
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+      canvas {
+        width: 100%;
+        height: 300px;
+        display: block;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        touch-action: none;
       }
     </style>
   </head>
   <body>
-    <h1>IndoorNav Sensor Recorder</h1>
+    <div id="swUpdateBanner" class="banner" hidden>
+      New app version available.
+      <button id="swReloadBtn" type="button">Reload</button>
+    </div>
 
-    <section>
-      <h2>1. Map &amp; Device</h2>
-      <input type="file" id="mapFile" accept=".json,application/json" />
-      <div id="mapStatus" class="muted">No map loaded.</div>
-      <div style="margin-top: 8px">
-        <label for="deviceModel" class="muted">Device model:</label>
-        <input type="text" id="deviceModel" placeholder="e.g. iPhone 15 / Pixel 8" />
-      </div>
-    </section>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h1>IndoorNav</h1>
+      <nav class="muted">
+        <a href="#nav" style="color: #93c5fd">Navigate</a> |
+        <a href="#recorder" style="color: #93c5fd">Recorder</a>
+      </nav>
+    </div>
 
-    <section>
-      <h2>2. Sensors &amp; Calibration</h2>
-      <button id="enableSensorsBtn" type="button">Enable sensors</button>
-      <span id="sensorStatus" class="muted">Sensors inactive.</span>
-      <p class="muted" style="margin: 6px 0 0">
-        Carry mode: hold phone roughly flat in front of you.
-      </p>
-    </section>
+    <!-- Navigation PWA (Default) -->
+    <main id="navView">
+      <div id="navGuidanceCard" class="card">Scan a QR code to start.</div>
+      <div id="navLowConfBanner" class="banner" hidden></div>
+      <div id="navLevelChangeCard" class="banner" hidden></div>
 
-    <section>
-      <h2>3. Record Walk</h2>
-      <button id="startBtn" type="button" disabled>Hold still 3s &amp; Start</button>
-      <button id="stopBtn" type="button" class="danger" disabled>Stop</button>
-      <div id="recordStatus" class="stat" style="margin-top: 8px">Idle.</div>
-      <div id="liveStats" class="muted stat">Samples: 0 | Rate: 0.0 Hz | Steps: 0</div>
-    </section>
+      <section>
+        <canvas id="navCanvas"></canvas>
+        <div style="margin-top: 6px">
+          <select id="navLevelSelect"></select>
+          <button id="navSetLevelBtn" type="button">Set my level</button>
+          <button id="navRecenterBtn" type="button">Recenter</button>
+          <button id="navLostBtn" class="danger" type="button">I'm lost, re-scan</button>
+        </div>
+      </section>
 
-    <section>
-      <h2>4. Ground-Truth Markers</h2>
-      <p class="muted" style="margin: 0 0 8px">
-        Pause 2 seconds standing still on the marker before tapping Checkpoint.
-      </p>
-      <div>
-        <select id="poiSelect" disabled></select>
-        <button id="checkpointBtn" type="button" disabled>Checkpoint (POI)</button>
-      </div>
-      <div style="margin-top: 6px">
-        <select id="anchorSelect" disabled></select>
-        <button id="anchorBtn" type="button" disabled>Anchor scan</button>
-      </div>
-    </section>
+      <section>
+        <h2>Localize &amp; Sensors</h2>
+        <button id="navEnableSensorsBtn" type="button">Enable sensors</button>
+        <button id="navScanQrBtn" type="button">Scan QR Code</button>
+        <span id="navSensorStatus" class="muted">Sensors inactive.</span>
+        <div id="navQrModal" hidden style="margin-top: 8px">
+          <video id="navQrVideo" playsinline style="width: 100%; border-radius: 8px"></video>
+          <div id="navQrStatus" class="muted"></div>
+          <button id="navCloseQrBtn" class="danger" type="button">Close Camera</button>
+        </div>
+      </section>
 
-    <section>
-      <h2>5. Export NDJSON</h2>
-      <button id="downloadBtn" type="button" disabled>Download .ndjson</button>
-      <button id="shareBtn" type="button" disabled>Share</button>
-    </section>
+      <section>
+        <h2>Destination</h2>
+        <input
+          id="navPoiSearch"
+          type="search"
+          placeholder="Search POIs by name or category..."
+          style="width: 100%"
+        />
+        <label class="muted"
+          ><input id="navAccessibleOnly" type="checkbox" /> Accessible route only</label
+        >
+        <div id="navPoiList" style="max-height: 160px; overflow-y: auto; margin-top: 6px"></div>
+      </section>
+
+      <section>
+        <h2>Map &amp; Session Logs</h2>
+        <button id="navLoadSampleBtn" type="button">Load Sample Building</button>
+        <input id="navMapFile" type="file" accept=".json,application/json" />
+        <div id="navMapInfo" class="muted">No map loaded.</div>
+        <div style="margin-top: 6px">
+          <button id="navExportLogBtn" type="button">Export session log</button>
+          <button id="navDeleteLogBtn" class="danger" type="button">Delete stored log</button>
+        </div>
+        <label class="muted"><input id="navDebugToggle" type="checkbox" /> Debug overlay</label>
+        <div id="navDebugPanel" class="muted" hidden></div>
+        <p class="muted" style="margin: 6px 0 0">
+          Privacy: No data leaves your device. Session logs contain motion sensor data and are
+          stored only in local IndexedDB until you export or delete them.
+        </p>
+      </section>
+    </main>
+
+    <!-- Sensor Recorder (#recorder) -->
+    <main id="recorderView" hidden>
+      <section>
+        <h2>1. Map &amp; Device</h2>
+        <input type="file" id="mapFile" accept=".json,application/json" />
+        <div id="mapStatus" class="muted">No map loaded.</div>
+        <div style="margin-top: 8px">
+          <label for="deviceModel" class="muted">Device model:</label>
+          <input type="text" id="deviceModel" placeholder="e.g. iPhone 15 / Pixel 8" />
+        </div>
+      </section>
+
+      <section>
+        <h2>2. Sensors &amp; Calibration</h2>
+        <button id="enableSensorsBtn" type="button">Enable sensors</button>
+        <span id="sensorStatus" class="muted">Sensors inactive.</span>
+        <p class="muted" style="margin: 6px 0 0">
+          Carry mode: hold phone roughly flat in front of you.
+        </p>
+      </section>
+
+      <section>
+        <h2>3. Record Walk</h2>
+        <button id="startBtn" type="button" disabled>Hold still 3s &amp; Start</button>
+        <button id="stopBtn" type="button" class="danger" disabled>Stop</button>
+        <div id="recordStatus" style="margin-top: 8px">Idle.</div>
+        <div id="liveStats" class="muted">Samples: 0 | Rate: 0.0 Hz | Steps: 0</div>
+      </section>
+
+      <section>
+        <h2>4. Ground-Truth Markers</h2>
+        <p class="muted" style="margin: 0 0 8px">
+          Pause 2 seconds standing still on the marker before tapping Checkpoint.
+        </p>
+        <div>
+          <select id="poiSelect" disabled></select>
+          <button id="checkpointBtn" type="button" disabled>Checkpoint (POI)</button>
+        </div>
+        <div style="margin-top: 6px">
+          <select id="anchorSelect" disabled></select>
+          <button id="anchorBtn" type="button" disabled>Anchor scan</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>5. Export NDJSON</h2>
+        <button id="downloadBtn" type="button" disabled>Download .ndjson</button>
+        <button id="shareBtn" type="button" disabled>Share</button>
+      </section>
+    </main>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
