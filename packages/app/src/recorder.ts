@@ -111,7 +111,7 @@ export class RecordingSession {
     this.events.push({ type: 'motion', ...rec });
 
     // Live pipeline uses the exact same normalizer module
-    const normalized = normalizeMotionSample(rec, this.latestOrientation);
+    const normalized = normalizeMotionSample(rec, this.latestOrientation, undefined, this.platform);
     this.headingEstimator.update(normalized);
     if (this.stepDetector.update(normalized.accel, normalized.t) !== null) {
       this.liveStepCount++;
@@ -166,7 +166,7 @@ export class RecordingSession {
   }
 
   exportNdjson(): string {
-    const calibration = calibrateStillness(this.calibrationMotions);
+    const calibration = calibrateStillness(this.calibrationMotions, this.platform);
     const sampleRateHz =
       this.lastMotionT > 0 ? Number((this.motionCount / this.lastMotionT).toFixed(2)) : 0;
 

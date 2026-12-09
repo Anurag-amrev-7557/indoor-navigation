@@ -4,7 +4,7 @@ import type { DeviceOrientation, RawSensorSample } from './sensors.js';
  * Version tag for the sensor normalization algorithm, stored in replay headers
  * so older raw logs can be re-normalized when the normalizer improves.
  */
-export const NORMALIZER_VERSION = '1.0.0' as const;
+export const NORMALIZER_VERSION = '1.1.0' as const;
 
 /**
  * Detected or tagged mobile platform for raw sensor logs.
@@ -66,8 +66,24 @@ function wrapDeg(deg: number): number {
  * @param motionSamples - Raw motion records from the hold-still window.
  * @returns Computed `StillnessCalibration`.
  */
+function mapRotationRateToXyzRadPerSec(
+  rotRateDegPerSec: readonly [number | null, number | null, number | null],
+  platform: PlatformKind,
+): [number, number, number] {
+  const rAlpha = (rotRateDegPerSec[0] ?? 0) * DEG_TO_RAD;
+  const rBeta = (rotRateDegPerSec[1] ?? 0) * DEG_TO_RAD;
+  const rGamma = (rotRateDegPerSec[2] ?? 0) * DEG_TO_RAD;
+  // iOS Safari DeviceMotionEvent.rotationRate reports [alpha=X, beta=Y, gamma=Z]
+  // whereas W3C/Android reports [alpha=Z, beta=X, gamma=Y].
+  if (platform === 'ios') {
+    return [rAlpha, rBeta, rGamma];
+  }
+  return [rBeta, rGamma, rAlpha];
+}
+
 export function calibrateStillness(
   motionSamples: readonly RawMotionRecord[],
+  platform: PlatformKind = 'unknown',
 ): StillnessCalibration {
   if (motionSamples.length === 0) {
     return {
@@ -91,13 +107,10 @@ export function calibrateStillness(
     sumAy += m.accelIncludingGravity[1];
     sumAz += m.accelIncludingGravity[2];
 
-    // W3C rotationRate: [alpha(z), beta(x), gamma(y)] -> [x(beta), y(gamma), z(alpha)]
-    const rAlpha = (m.rotationRateDegPerSec[0] ?? 0) * DEG_TO_RAD;
-    const rBeta = (m.rotationRateDegPerSec[1] ?? 0) * DEG_TO_RAD;
-    const rGamma = (m.rotationRateDegPerSec[2] ?? 0) * DEG_TO_RAD;
-    sumGx += rBeta;
-    sumGy += rGamma;
-    sumGz += rAlpha;
+    const [gx, gy, gz] = mapRotationRateToXyzRadPerSec(m.rotationRateDegPerSec, platform);
+    sumGx += gx;
+    sumGy += gy;
+    sumGz += gz;
   }
 
   const meanAy = sumAy / n;
@@ -183,6 +196,7 @@ export function normalizeMotionSample(
   motion: RawMotionRecord,
   orientation?: RawOrientationRecord,
   calibration?: StillnessCalibration,
+  platform: PlatformKind = 'unknown',
 ): RawSensorSample {
   const sign = calibration?.gravitySignZ ?? 1;
   const bias = calibration?.gyroBiasRadPerSec ?? [0, 0, 0];
@@ -193,12 +207,8 @@ export function normalizeMotionSample(
     motion.accelIncludingGravity[2] * sign,
   ];
 
-  // W3C rotationRate [alpha(z), beta(x), gamma(y)] -> [x, y, z] in rad/s
-  const rAlpha = (motion.rotationRateDegPerSec[0] ?? 0) * DEG_TO_RAD;
-  const rBeta = (motion.rotationRateDegPerSec[1] ?? 0) * DEG_TO_RAD;
-  const rGamma = (motion.rotationRateDegPerSec[2] ?? 0) * DEG_TO_RAD;
-
-  const gyro: [number, number, number] = [rBeta - bias[0], rGamma - bias[1], rAlpha - bias[2]];
+  const [gx, gy, gz] = mapRotationRateToXyzRadPerSec(motion.rotationRateDegPerSec, platform);
+  const gyro: [number, number, number] = [gx - bias[0], gy - bias[1], gz - bias[2]];
 
   const sample: RawSensorSample = {
     t: motion.t,
@@ -243,6 +253,7 @@ export function mergeMotionAndOrientation(
   orientations: readonly RawOrientationRecord[],
   maxDeltaSec = 0.1,
   calibration?: StillnessCalibration,
+  platform: PlatformKind = 'unknown',
 ): RawSensorSample[] {
   const result: RawSensorSample[] = [];
   let oIdx = 0;
@@ -265,7 +276,7 @@ export function mergeMotionAndOrientation(
     const matched =
       candidate !== undefined && Math.abs(candidate.t - m.t) <= maxDeltaSec ? candidate : undefined;
 
-    result.push(normalizeMotionSample(m, matched, calibration));
+    result.push(normalizeMotionSample(m, matched, calibration, platform));
   }
 
   return result;

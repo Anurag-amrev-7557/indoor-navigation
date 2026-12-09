@@ -229,7 +229,13 @@ export function normalizeLog(log: ParsedReplayLog): NormalizedReplayLog {
   if (motions.length > 0) {
     motions.sort((a, b) => a.t - b.t);
     orientations.sort((a, b) => a.t - b.t);
-    const merged = mergeMotionAndOrientation(motions, orientations, 0.1, log.header.calibration);
+    const merged = mergeMotionAndOrientation(
+      motions,
+      orientations,
+      0.1,
+      log.header.calibration,
+      log.header.platform ?? 'unknown',
+    );
     for (const sample of merged) {
       discrete.push({ type: 'sample', t: sample.t, sample });
     }

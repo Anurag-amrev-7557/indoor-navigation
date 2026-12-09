@@ -141,4 +141,24 @@ describe('sensor-normalize', () => {
     expect(merged[0]?.compassHeadingDeg).toBeCloseTo(90, 1);
     expect(merged[1]?.compassHeadingDeg).toBeUndefined();
   });
+
+  it('maps iOS rotationRate [alpha=X, beta=Y, gamma=Z] so clockwise turn yields positive yaw', () => {
+    // Captured iOS Safari flat-turn behavior: rotating clockwise ~14.2 deg/s (-0.2474 rad/s)
+    // is reported in rotationRate.gamma (index 2).
+    const m0: RawMotionRecord = {
+      t: 0,
+      accelIncludingGravity: [0, 0, -9.86],
+      rotationRateDegPerSec: [0, 0, -14.175],
+    };
+    const m1: RawMotionRecord = {
+      t: 24.62,
+      accelIncludingGravity: [0, 0, -9.86],
+      rotationRateDegPerSec: [0, 0, -14.175],
+    };
+    const est = new HeadingEstimator({ initialHeadingDeg: 0, compassGain: 0 });
+    est.update(normalizeMotionSample(m0, undefined, undefined, 'ios'));
+    est.update(normalizeMotionSample(m1, undefined, undefined, 'ios'));
+    // 14.175 deg/s * 24.62 s ≈ 349° clockwise
+    expect(est.getHeadingDeg()).toBeCloseTo(349, 0);
+  });
 });

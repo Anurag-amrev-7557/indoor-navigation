@@ -7,6 +7,7 @@ import {
 } from '@indoor-nav/core';
 import type {
   NavUiSnapshot,
+  PlatformKind,
   RawMotionRecord,
   RawOrientationRecord,
   VenueMap,
@@ -29,6 +30,12 @@ interface DeviceEventWithPermission {
 
 interface SafariOrientationEvent extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
+}
+
+function detectPlatform(ua: string): PlatformKind {
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'unknown';
 }
 
 function byId(id: string): HTMLElement {
@@ -305,7 +312,12 @@ export function initNavigationUi(): void {
           accelIncludingGravity: [ag?.x ?? 0, ag?.y ?? 0, ag?.z ?? 0],
           rotationRateDegPerSec: [rr?.alpha ?? null, rr?.beta ?? null, rr?.gamma ?? null],
         };
-        const normalized = normalizeMotionSample(motionRec, latestOrientation);
+        const normalized = normalizeMotionSample(
+          motionRec,
+          latestOrientation,
+          undefined,
+          detectPlatform(navigator.userAgent),
+        );
         const snap = session.onSensorSample(normalized);
         updateUi(snap);
       });
