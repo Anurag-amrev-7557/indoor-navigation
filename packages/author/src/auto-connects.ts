@@ -5,20 +5,18 @@ import type { Point2D, WalkablePolygon } from '@indoor-nav/core';
  * Result of `detectOpeningConnects`.
  */
 export interface AutoConnectsResult {
-  connects: [string, string] | null;
+  connects: [string, string] | [string] | null;
   touchingAreaIds: string[];
   warning?: string;
 }
 
 /**
- * Auto-detects the two `WalkablePolygon`s whose outer boundaries both contain `line`.
- *
- * Known limitation: openings to the outside of the building cannot be represented
- * because `Opening.connects` requires two walkable areas.
+ * Auto-detects the `WalkablePolygon`(s) whose outer boundaries contain `line`:
+ * returns `[a, b]` for an interior opening between two areas, or `[a]` for an exterior exit.
  *
  * @param line - Opening segment `[p1, p2]` in metres.
  * @param areas - Walkable polygons on the active level.
- * @returns `AutoConnectsResult` with `connects` when exactly two areas touch `line`.
+ * @returns `AutoConnectsResult` with `connects` when 1 or 2 areas touch `line`.
  */
 export function detectOpeningConnects(
   line: readonly [Point2D, Point2D],
@@ -39,12 +37,19 @@ export function detectOpeningConnects(
     }
   }
 
+  if (touchingAreaIds.length === 1) {
+    const a = touchingAreaIds[0];
+    if (a !== undefined) {
+      return { connects: [a], touchingAreaIds };
+    }
+  }
+
   return {
     connects: null,
     touchingAreaIds,
     warning:
-      touchingAreaIds.length < 2
-        ? `Opening touches ${String(touchingAreaIds.length)} walkable area(s); it must lie on the boundary of 2 areas (openings to outside are not supported).`
-        : `Opening touches ${String(touchingAreaIds.length)} areas; expected exactly 2.`,
+      touchingAreaIds.length === 0
+        ? 'Opening does not lie on any walkable area boundary.'
+        : `Opening touches ${String(touchingAreaIds.length)} areas; expected 1 (exterior) or 2 (interior).`,
   };
 }

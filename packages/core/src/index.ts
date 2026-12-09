@@ -1,4 +1,5 @@
 export {
+  ConnectorDirectionSchema,
   ConnectorKindSchema,
   ConnectorNodeSchema,
   ConnectorSchema,
@@ -18,6 +19,7 @@ export {
 } from './schema.js';
 export type {
   Connector,
+  ConnectorDirection,
   ConnectorKind,
   ConnectorNode,
   FloorplanImage,

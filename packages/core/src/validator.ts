@@ -343,7 +343,7 @@ function validateConnectors(
 ): void {
   for (const connector of map.connectors) {
     const seenOrdinals = new Set<number>();
-    const connectedAreaIds: string[] = [];
+    const connectedNodes: { areaId: string; levelOrdinal: number }[] = [];
 
     for (const node of connector.nodes) {
       if (seenOrdinals.has(node.levelOrdinal)) {
@@ -380,20 +380,39 @@ function validateConnectors(
       }
 
       for (const area of containing) {
-        connectedAreaIds.push(area.id);
+        connectedNodes.push({ areaId: area.id, levelOrdinal: node.levelOrdinal });
       }
     }
 
-    // Link all walkable areas touched by this connector's nodes
-    for (let i = 0; i < connectedAreaIds.length; i++) {
-      const a = connectedAreaIds[i];
-      if (a === undefined) {
+    // Link walkable areas touched by this connector's nodes respecting directionality
+    const direction = connector.direction ?? 'bidirectional';
+    for (let i = 0; i < connectedNodes.length; i++) {
+      const u = connectedNodes[i];
+      if (u === undefined) {
         continue;
       }
-      for (let j = i + 1; j < connectedAreaIds.length; j++) {
-        const b = connectedAreaIds[j];
-        if (b !== undefined && a !== b) {
-          addEdge(venueAdj, a, b);
+      for (let j = i + 1; j < connectedNodes.length; j++) {
+        const v = connectedNodes[j];
+        if (v === undefined || u.areaId === v.areaId) {
+          continue;
+        }
+        const [lower, higher] =
+          u.levelOrdinal <= v.levelOrdinal ? [u.areaId, v.areaId] : [v.areaId, u.areaId];
+        if (direction !== 'down-only') {
+          let set = venueAdj.get(lower);
+          if (set === undefined) {
+            set = new Set();
+            venueAdj.set(lower, set);
+          }
+          set.add(higher);
+        }
+        if (direction !== 'up-only') {
+          let set = venueAdj.get(higher);
+          if (set === undefined) {
+            set = new Set();
+            venueAdj.set(higher, set);
+          }
+          set.add(lower);
         }
       }
     }

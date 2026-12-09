@@ -36,7 +36,7 @@ describe('auto-connects', () => {
     expect(res.warning).toBeUndefined();
   });
 
-  it('warns when an opening only touches one area (outside openings unsupported)', () => {
+  it('detects a single-area exterior opening when an opening lies on one outer boundary', () => {
     const res = detectOpeningConnects(
       [
         [12, 4],
@@ -44,7 +44,19 @@ describe('auto-connects', () => {
       ],
       [corridor, room],
     );
+    expect(res.connects).toEqual(['corridor']);
+    expect(res.warning).toBeUndefined();
+  });
+
+  it('warns when an opening does not lie on any walkable area boundary', () => {
+    const res = detectOpeningConnects(
+      [
+        [3, 2],
+        [4.2, 2],
+      ],
+      [corridor, room],
+    );
     expect(res.connects).toBeNull();
-    expect(res.warning).toContain('openings to outside are not supported');
+    expect(res.warning).toContain('does not lie on any');
   });
 });

@@ -1,5 +1,12 @@
 import { distance, pointInPolygon, validateVenueMap } from '@indoor-nav/core';
-import type { ConnectorKind, Point2D, Route, VenueMap, WalkablePolygon } from '@indoor-nav/core';
+import type {
+  ConnectorDirection,
+  ConnectorKind,
+  Point2D,
+  Route,
+  VenueMap,
+  WalkablePolygon,
+} from '@indoor-nav/core';
 import { computeRoutePreview, findEntityLocation } from './inspector.js';
 import { detectOpeningConnects } from './auto-connects.js';
 import { renderAuthorCanvas } from './canvas-renderer.js';
@@ -75,6 +82,7 @@ const snapVertEdge = byId('snapVertEdge') as HTMLInputElement;
 const snapGrid = byId('snapGrid') as HTMLInputElement;
 const splitEdgeBtn = byId('splitEdgeBtn') as HTMLButtonElement;
 const connKind = byId('connKind') as HTMLSelectElement;
+const connDirection = byId('connDirection') as HTMLSelectElement;
 const connAccessible = byId('connAccessible') as HTMLInputElement;
 const activeConnSelect = byId('activeConnSelect') as HTMLSelectElement;
 const exportMapBtn = byId('exportMapBtn') as HTMLButtonElement;
@@ -578,7 +586,11 @@ canvas.addEventListener('mousedown', (ev) => {
               connects: detected.connects,
             }),
           );
-          setStatus(`Added opening between ${detected.connects[0]} and ${detected.connects[1]}.`);
+          setStatus(
+            detected.connects[1] !== undefined
+              ? `Added opening between ${detected.connects[0]} and ${detected.connects[1]}.`
+              : `Added exterior opening on ${detected.connects[0]}.`,
+          );
         }
       }
     }
@@ -655,11 +667,13 @@ canvas.addEventListener('mousedown', (ev) => {
   } else {
     const id = `conn-${String(Date.now())}`;
     const kind = connKind.value as ConnectorKind;
+    const direction = connDirection.value as ConnectorDirection;
     runCommand(
       new AddConnectorCommand({
         id,
         kind,
         accessible: connAccessible.checked,
+        ...(direction !== 'bidirectional' ? { direction } : {}),
         nodes: [
           { levelOrdinal: level.ordinal, position: pt },
           { levelOrdinal: level.ordinal + 1, position: pt },
