@@ -1,8 +1,8 @@
 {
-  "name": "IndoorNav Sensor Recorder",
+  "name": "IndoorNav",
   "short_name": "IndoorNav",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a"
+  "background_color": "#090d16",
+  "theme_color": "#090d16"
 }

@@ -1,7 +1,8 @@
-const CACHE_NAME = "indoornav-33250236c119";
+const CACHE_NAME = "indoornav-9c627bf47de0";
 const ASSETS = [
   "./",
-  "./assets/index-8A423Gak.js",
+  "./assets/index-DcAzXeMa.js",
+  "./assets/index-OhHx2XiM.css",
   "./index.html",
   "./manifest.webmanifest",
   "./sample-map.json"
