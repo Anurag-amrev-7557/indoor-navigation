@@ -361,11 +361,12 @@ floorplanInput.addEventListener('change', () => {
         heightPx: entry.heightPx,
       });
       void saveFloorplanToIdb(activeLevelOrdinal, entry);
+      const existingFp = getActiveLevel()?.floorplanImage;
       runCommand(
         new SetFloorplanCalibrationCommand(activeLevelOrdinal, {
           path: file.name,
-          metersPerPixel: 0.05,
-          origin: [0, 0],
+          metersPerPixel: existingFp?.metersPerPixel ?? 0.05,
+          origin: existingFp?.origin ?? [0, 0],
         }),
       );
       setStatus(`Loaded ${file.name}. Use Calibrate Scale to set real metres.`);

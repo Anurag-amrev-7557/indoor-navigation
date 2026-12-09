@@ -4,6 +4,7 @@ import {
   normalizeMotionSample,
   parseVenueMap,
   screenToMeters,
+  validateVenueMap,
 } from '@indoor-nav/core';
 import type {
   NavUiSnapshot,
@@ -46,6 +47,8 @@ function byId(id: string): HTMLElement {
 
 export function initNavigationUi(): void {
   const mapSelect = byId('navMapFile') as HTMLInputElement;
+  const mapUrlInput = byId('navMapUrl') as HTMLInputElement;
+  const loadUrlBtn = byId('navLoadUrlBtn') as HTMLButtonElement;
   const loadSampleBtn = byId('navLoadSampleBtn') as HTMLButtonElement;
   const mapInfo = byId('navMapInfo');
   const enableSensorsBtn = byId('navEnableSensorsBtn') as HTMLButtonElement;
@@ -80,7 +83,54 @@ export function initNavigationUi(): void {
   let sampleCount = 0;
   let startTimeMs = performance.now();
   let wakeLock: WakeLockSentinel | null = null;
+  let canvasDpr = 1;
   const scanner = new QrCameraScanner();
+
+  const navShell = byId('navView');
+  const sheetHandle = byId('navSheetHandle');
+  const sheetTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sheet-tab]'));
+  const sheetPanes: Record<string, HTMLElement> = {
+    dest: byId('sheetPaneDest'),
+    sensors: byId('sheetPaneSensors'),
+    map: byId('sheetPaneMap'),
+  };
+
+  function setSheetTab(tabKey: string): void {
+    for (const tab of sheetTabs) {
+      const active = tab.dataset.sheetTab === tabKey;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    }
+    for (const [key, pane] of Object.entries(sheetPanes)) {
+      pane.hidden = key !== tabKey;
+    }
+  }
+
+  for (const tab of sheetTabs) {
+    tab.addEventListener('click', () => {
+      const key = tab.dataset.sheetTab;
+      if (key !== undefined) setSheetTab(key);
+      if (navShell.classList.contains('sheet-collapsed')) {
+        navShell.classList.remove('sheet-collapsed');
+      }
+    });
+  }
+
+  sheetHandle.addEventListener('click', () => {
+    if (navShell.classList.contains('sheet-expanded')) {
+      navShell.classList.remove('sheet-expanded');
+      navShell.classList.add('sheet-collapsed');
+    } else if (navShell.classList.contains('sheet-collapsed')) {
+      navShell.classList.remove('sheet-collapsed');
+    } else {
+      navShell.classList.add('sheet-expanded');
+    }
+  });
+
+  poiSearch.addEventListener('focus', () => {
+    navShell.classList.remove('sheet-collapsed');
+    navShell.classList.add('sheet-expanded');
+  });
 
   const viewport: Viewport = {
     panX: 12,
@@ -108,10 +158,13 @@ export function initNavigationUi(): void {
 
   function resizeCanvas(): void {
     const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.max(1, rect.width);
-    canvas.height = Math.max(1, rect.height);
-    viewport.canvasWidth = canvas.width;
-    viewport.canvasHeight = canvas.height;
+    const cssWidth = Math.max(1, Math.round(rect.width));
+    const cssHeight = Math.max(1, Math.round(rect.height));
+    canvasDpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssWidth * canvasDpr);
+    canvas.height = Math.round(cssHeight * canvasDpr);
+    viewport.canvasWidth = cssWidth;
+    viewport.canvasHeight = cssHeight;
     render();
   }
   window.addEventListener('resize', resizeCanvas);
@@ -123,6 +176,13 @@ export function initNavigationUi(): void {
       return;
     }
     const map = parsed.data;
+    const validation = validateVenueMap(map);
+    if (!validation.valid) {
+      const firstIssue = validation.issues[0];
+      mapInfo.textContent = `Map validation failed (${String(validation.issues.length)} issues): ${firstIssue?.message ?? 'invalid map'}`;
+      return;
+    }
+
     let graph = buildRoutingGraph(map);
     const cacheKey = buildMapCacheKey(map, graph);
     try {
@@ -143,6 +203,27 @@ export function initNavigationUi(): void {
     startTimeMs = performance.now();
     mapInfo.textContent = `${map.name} (${String(map.levels.length)} levels)`;
 
+    // Auto-center viewport on the active level's bounding box
+    const firstLevel = map.levels.find((l) => l.ordinal === activeLevelOrdinal);
+    if (firstLevel !== undefined && firstLevel.walkableAreas.length > 0) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const a of firstLevel.walkableAreas) {
+        for (const [x, y] of a.outer) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+      if (Number.isFinite(minX)) {
+        viewport.panX = (minX + maxX) / 2;
+        viewport.panY = (minY + maxY) / 2;
+      }
+    }
+
     levelSelect.innerHTML = '';
     for (const l of [...map.levels].sort((a, b) => a.ordinal - b.ordinal)) {
       const opt = document.createElement('option');
@@ -158,6 +239,7 @@ export function initNavigationUi(): void {
     poiList.innerHTML = '';
     if (currentMap === null) return;
     const q = poiSearch.value.trim().toLowerCase();
+    const activeDestId = session?.getSnapshot().destinationPoiId ?? null;
     for (const l of currentMap.levels) {
       for (const poi of l.pois) {
         if (
@@ -169,14 +251,21 @@ export function initNavigationUi(): void {
         }
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'poi-item';
-        btn.textContent = `L${String(l.ordinal)} • ${poi.name} (${poi.category})`;
+        btn.className = poi.id === activeDestId ? 'poi-item is-selected' : 'poi-item';
+        const title = document.createElement('span');
+        title.textContent = poi.name;
+        const meta = document.createElement('span');
+        meta.className = 'muted-note';
+        meta.textContent = `L${String(l.ordinal)} · ${poi.category}`;
+        btn.append(title, meta);
         btn.addEventListener('click', () => {
           if (session === null) return;
           const snap = session.setDestination(poi.id, {
             accessibleOnly: accessibleToggle.checked,
           });
+          navShell.classList.remove('sheet-expanded');
           void requestWakeLock();
+          renderPoiList();
           updateUi(snap);
         });
         poiList.appendChild(btn);
@@ -186,6 +275,7 @@ export function initNavigationUi(): void {
 
   function render(snap?: NavUiSnapshot): void {
     if (currentMap === null || session === null || ctx === null) return;
+    ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
     renderNavCanvas(ctx, {
       map: currentMap,
       activeLevelOrdinal,
@@ -196,6 +286,11 @@ export function initNavigationUi(): void {
   }
 
   function updateUi(snap: NavUiSnapshot): void {
+    guidanceCard.classList.toggle('is-error', snap.lastError !== null);
+    guidanceCard.classList.toggle(
+      'is-arrived',
+      snap.lastError === null && snap.state === 'arrived',
+    );
     if (snap.lastError !== null) {
       guidanceCard.textContent = snap.lastError;
     } else if (snap.state === 'arrived') {
@@ -276,10 +371,27 @@ export function initNavigationUi(): void {
       });
   });
 
+  loadUrlBtn.addEventListener('click', () => {
+    const url = mapUrlInput.value.trim();
+    if (url.length === 0) return;
+    void fetch(url)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${String(r.status)}`))))
+      .then((data: unknown) => loadMap(data))
+      .catch((err: unknown) => {
+        mapInfo.textContent = `Failed to load URL: ${err instanceof Error ? err.message : String(err)}`;
+      });
+  });
+
   mapSelect.addEventListener('change', () => {
     const file = mapSelect.files?.[0];
     if (file === undefined) return;
-    void file.text().then((t) => loadMap(JSON.parse(t) as unknown));
+    void file.text().then((t) => {
+      try {
+        void loadMap(JSON.parse(t) as unknown);
+      } catch (err) {
+        mapInfo.textContent = `Invalid JSON file: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    });
   });
 
   poiSearch.addEventListener('input', renderPoiList);
@@ -291,12 +403,16 @@ export function initNavigationUi(): void {
       if (typeof motionCtor.requestPermission === 'function') {
         if ((await motionCtor.requestPermission()) !== 'granted') {
           sensorStatus.textContent = 'Motion permission denied.';
+          sensorStatus.classList.remove('is-ok');
+          sensorStatus.classList.add('is-error');
           return;
         }
       }
       if (typeof orientCtor.requestPermission === 'function') {
         if ((await orientCtor.requestPermission()) !== 'granted') {
           sensorStatus.textContent = 'Orientation permission denied.';
+          sensorStatus.classList.remove('is-ok');
+          sensorStatus.classList.add('is-error');
           return;
         }
       }
@@ -345,6 +461,8 @@ export function initNavigationUi(): void {
       });
 
       sensorStatus.textContent = 'Sensors active.';
+      sensorStatus.classList.remove('is-error');
+      sensorStatus.classList.add('is-ok');
     })();
   });
 
@@ -423,28 +541,69 @@ export function initNavigationUi(): void {
     });
   });
 
-  // Touch/mouse pan & zoom on canvas
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
+  // Touch/mouse pan & two-finger pinch-to-zoom on canvas
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let lastPinchDist: number | null = null;
+
+  function getPinchPair(): [{ x: number; y: number }, { x: number; y: number }] | null {
+    const pts = Array.from(activePointers.values());
+    const p0 = pts[0];
+    const p1 = pts[1];
+    return p0 !== undefined && p1 !== undefined ? [p0, p1] : null;
+  }
+
   canvas.addEventListener('pointerdown', (ev) => {
-    dragging = true;
-    lastX = ev.clientX;
-    lastY = ev.clientY;
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    canvas.setPointerCapture(ev.pointerId);
+    if (activePointers.size === 2) {
+      const pair = getPinchPair();
+      if (pair !== null) {
+        lastPinchDist = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y);
+      }
+    }
   });
-  window.addEventListener('pointermove', (ev) => {
-    if (!dragging) return;
-    const dx = ev.clientX - lastX;
-    const dy = ev.clientY - lastY;
-    lastX = ev.clientX;
-    lastY = ev.clientY;
-    viewport.panX -= dx / viewport.pixelsPerMeter;
-    viewport.panY += dy / viewport.pixelsPerMeter;
-    render();
+
+  canvas.addEventListener('pointermove', (ev) => {
+    const prev = activePointers.get(ev.pointerId);
+    if (prev === undefined) return;
+    const dx = ev.clientX - prev.x;
+    const dy = ev.clientY - prev.y;
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+    if (activePointers.size === 1) {
+      viewport.panX -= dx / viewport.pixelsPerMeter;
+      viewport.panY += dy / viewport.pixelsPerMeter;
+      render();
+    } else if (activePointers.size === 2) {
+      const pair = getPinchPair();
+      if (pair === null) return;
+      const dist = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y);
+      if (lastPinchDist !== null && lastPinchDist > 0 && dist > 0) {
+        const rect = canvas.getBoundingClientRect();
+        const midX = (pair[0].x + pair[1].x) / 2 - rect.left;
+        const midY = (pair[0].y + pair[1].y) / 2 - rect.top;
+        const before = screenToMeters(midX, midY, viewport);
+        viewport.pixelsPerMeter = Math.max(
+          5,
+          Math.min(100, viewport.pixelsPerMeter * (dist / lastPinchDist)),
+        );
+        const after = screenToMeters(midX, midY, viewport);
+        viewport.panX += before[0] - after[0];
+        viewport.panY += before[1] - after[1];
+        render();
+      }
+      lastPinchDist = dist;
+    }
   });
-  window.addEventListener('pointerup', () => {
-    dragging = false;
-  });
+
+  const handlePointerEnd = (ev: PointerEvent): void => {
+    activePointers.delete(ev.pointerId);
+    if (activePointers.size < 2) {
+      lastPinchDist = null;
+    }
+  };
+  canvas.addEventListener('pointerup', handlePointerEnd);
+  canvas.addEventListener('pointercancel', handlePointerEnd);
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const rect = canvas.getBoundingClientRect();
@@ -460,8 +619,9 @@ export function initNavigationUi(): void {
   });
 
   resizeCanvas();
-  // Auto-load bundled sample map for instant offline usability
-  void fetch('./sample-map.json')
+  const initialMapUrl =
+    new URLSearchParams(window.location.search).get('map') ?? './sample-map.json';
+  void fetch(initialMapUrl)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP error'))))
     .then((data: unknown) => loadMap(data))
     .catch(() => {

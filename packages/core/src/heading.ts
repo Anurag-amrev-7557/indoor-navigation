@@ -133,11 +133,15 @@ export class HeadingEstimator {
     if (sample.compassHeadingDeg !== undefined && this.compassGain > 0) {
       const mapCompassDeg = sample.compassHeadingDeg - this.mapNorthOffsetDeg;
       const compassRad = wrapAngleRad((mapCompassDeg * Math.PI) / 180);
+      // Scale compass gain by dt (normalized to 5 Hz = 0.2 s) so 50-60 Hz streams
+      // do not over-trust brief magnetic disturbances.
+      const rateScale = dt > 0 ? Math.min(1.5, dt * 5) : 1;
+      const effectiveGain = Math.min(1, this.compassGain * rateScale);
       // Gradually decay compassOffsetRad back toward 0 while fusing compass
-      this.compassOffsetRad *= 1 - this.compassGain * 0.5;
+      this.compassOffsetRad *= 1 - effectiveGain * 0.5;
       const adjustedCompassRad = wrapAngleRad(compassRad + this.compassOffsetRad);
       const diff = shortestSignedAngleRad(this.headingRad, adjustedCompassRad);
-      this.headingRad = wrapAngleRad(this.headingRad + this.compassGain * diff);
+      this.headingRad = wrapAngleRad(this.headingRad + effectiveGain * diff);
     }
 
     return this.headingRad;

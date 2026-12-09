@@ -1,8 +1,11 @@
+import './styles.css';
 import { initNavigationUi } from './nav-ui.js';
 import { initRecorderUi } from './recorder-ui.js';
 
 const navView = document.getElementById('navView');
 const recorderView = document.getElementById('recorderView');
+const tabNav = document.getElementById('tabNav');
+const tabRecorder = document.getElementById('tabRecorder');
 
 let navInitialized = false;
 let recorderInitialized = false;
@@ -11,6 +14,8 @@ function syncRoute(): void {
   const isRecorder = window.location.hash === '#recorder';
   if (navView !== null) navView.hidden = isRecorder;
   if (recorderView !== null) recorderView.hidden = !isRecorder;
+  tabNav?.classList.toggle('is-active', !isRecorder);
+  tabRecorder?.classList.toggle('is-active', isRecorder);
 
   if (isRecorder && !recorderInitialized) {
     recorderInitialized = true;

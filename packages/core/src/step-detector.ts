@@ -115,7 +115,7 @@ export class StepDetector {
         // Weinberg amplitude-quartic model + gentle cadence term
         const clampedInterval = Math.max(0.32, Math.min(1.2, stepInterval));
         const freq = 1 / clampedInterval;
-        const baseLength = 0.45 * Math.pow(amplitude, 0.25) + 0.08 * freq;
+        const baseLength = 0.39 * Math.pow(amplitude, 0.25) + 0.07 * freq;
         const stepLengthM = Math.max(0.3, Math.min(1.2, baseLength * this.calibrationScale));
         return { t: stepT, stepLengthM };
       }

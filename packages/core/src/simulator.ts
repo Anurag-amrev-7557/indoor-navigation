@@ -157,6 +157,7 @@ export function simulateWalk(
   let cumDist = 0;
   let magDisturbanceRemaining = 0;
   let magDisturbanceOffsetDeg = 0;
+  let prevTrueHeadingDeg: number | null = null;
 
   for (let legIdx = 0; legIdx < route.legs.length; legIdx++) {
     const leg = route.legs[legIdx];
@@ -237,6 +238,13 @@ export function simulateWalk(
           const samplesPerStep = Math.max(4, Math.round(stepDt * noise.sampleRateHz));
           const baseDt = stepDt / samplesPerStep;
           const stepStartT = t - stepDt;
+          let turnRateRadPerSec = 0;
+          if (s === 1 && prevTrueHeadingDeg !== null) {
+            let dDeg = ((trueHeadingDeg - prevTrueHeadingDeg + 540) % 360) - 180;
+            if (dDeg <= -180) dDeg += 360;
+            turnRateRadPerSec =
+              (dDeg * Math.PI) / 180 / Math.max(baseDt, (samplesPerStep - 1) * baseDt);
+          }
           for (let k = 0; k < samplesPerStep; k++) {
             const sampleT = Math.max(
               0,
@@ -244,13 +252,15 @@ export function simulateWalk(
             );
             const phase = (2 * Math.PI * k) / samplesPerStep;
             const az = -9.81 - 2.2 * Math.sin(phase);
+            const activeTurnRate = k > 0 ? turnRateRadPerSec : 0;
             rawSamples.push({
               t: sampleT,
               accel: [rng.nextGaussian(0, 0.15), rng.nextGaussian(0, 0.15), az],
               gyro: [
                 0,
                 0,
-                -((noise.gyroBiasDriftDegPerSec * Math.PI) / 180) + rng.nextGaussian(0, 0.01),
+                -(activeTurnRate + (noise.gyroBiasDriftDegPerSec * Math.PI) / 180) +
+                  rng.nextGaussian(0, 0.01),
               ],
               gravity: [0, 0, -9.81],
               compassHeadingDeg: wrapDeg(
@@ -259,6 +269,7 @@ export function simulateWalk(
             });
           }
         }
+        prevTrueHeadingDeg = trueHeadingDeg;
       }
     }
 

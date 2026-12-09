@@ -2,217 +2,351 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090d16" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>IndoorNav</title>
     <link rel="manifest" href="./manifest.webmanifest" />
-    <style>
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
-        max-width: 680px;
-        margin: 0 auto;
-        padding: 12px;
-        background: #0f172a;
-        color: #f8fafc;
-      }
-      section {
-        background: #1e293b;
-        border-radius: 10px;
-        padding: 12px;
-        margin-bottom: 10px;
-      }
-      h1 {
-        font-size: 1.2rem;
-        margin: 0 0 8px;
-      }
-      h2 {
-        font-size: 0.95rem;
-        margin: 0 0 6px;
-        color: #93c5fd;
-      }
-      button,
-      select,
-      input {
-        font-size: 0.95rem;
-        padding: 7px 10px;
-        border-radius: 6px;
-        border: 1px solid #475569;
-        background: #0f172a;
-        color: #f8fafc;
-        margin: 3px 3px 3px 0;
-      }
-      button {
-        background: #2563eb;
-        border-color: #2563eb;
-        cursor: pointer;
-      }
-      button.danger {
-        background: #dc2626;
-        border-color: #dc2626;
-      }
-      button.poi-item {
-        display: block;
-        width: 100%;
-        text-align: left;
-        background: #0f172a;
-        border-color: #334155;
-      }
-      .muted {
-        color: #94a3b8;
-        font-size: 0.82rem;
-      }
-      .banner {
-        background: #7c2d12;
-        border: 1px solid #f97316;
-        border-radius: 8px;
-        padding: 10px;
-        margin-bottom: 8px;
-      }
-      .card {
-        background: #0c4a6e;
-        border: 1px solid #38bdf8;
-        border-radius: 8px;
-        padding: 10px;
-        margin-bottom: 8px;
-        font-weight: 600;
-      }
-      canvas {
-        width: 100%;
-        height: 300px;
-        display: block;
-        border-radius: 8px;
-        border: 1px solid #334155;
-        touch-action: none;
-      }
-    </style>
   </head>
   <body>
-    <div id="swUpdateBanner" class="banner" hidden>
-      New app version available.
-      <button id="swReloadBtn" type="button">Reload</button>
+    <div id="swUpdateBanner" class="sw-banner" hidden>
+      <span>New app version available</span>
+      <button id="swReloadBtn" class="btn btn-primary btn-sm" type="button">Reload</button>
     </div>
 
-    <div style="display: flex; justify-content: space-between; align-items: center">
-      <h1>IndoorNav</h1>
-      <nav class="muted">
-        <a href="#nav" style="color: #93c5fd">Navigate</a> |
-        <a href="#recorder" style="color: #93c5fd">Recorder</a>
+    <header class="app-header">
+      <div class="brand-pill">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">IndoorNav</h1>
+      </div>
+      <nav class="segmented-nav" aria-label="App mode">
+        <a id="tabNav" href="#nav" class="is-active">Navigate</a>
+        <a id="tabRecorder" href="#recorder">Recorder</a>
       </nav>
-    </div>
+    </header>
 
     <!-- Navigation PWA (Default) -->
-    <main id="navView">
-      <div id="navGuidanceCard" class="card">Scan a QR code to start.</div>
-      <div id="navLowConfBanner" class="banner" hidden></div>
-      <div id="navLevelChangeCard" class="banner" hidden></div>
-
-      <section>
+    <main id="navView" class="nav-shell">
+      <div class="map-stage">
         <canvas id="navCanvas"></canvas>
-        <div style="margin-top: 6px">
-          <select id="navLevelSelect"></select>
-          <button id="navSetLevelBtn" type="button">Set my level</button>
-          <button id="navRecenterBtn" type="button">Recenter</button>
-          <button id="navLostBtn" class="danger" type="button">I'm lost, re-scan</button>
-        </div>
-      </section>
+      </div>
 
-      <section>
-        <h2>Localize &amp; Sensors</h2>
-        <button id="navEnableSensorsBtn" type="button">Enable sensors</button>
-        <button id="navScanQrBtn" type="button">Scan QR Code</button>
-        <span id="navSensorStatus" class="muted">Sensors inactive.</span>
-        <div id="navQrModal" hidden style="margin-top: 8px">
-          <video id="navQrVideo" playsinline style="width: 100%; border-radius: 8px"></video>
-          <div id="navQrStatus" class="muted"></div>
-          <button id="navCloseQrBtn" class="danger" type="button">Close Camera</button>
+      <!-- Top Floating Guidance & Alerts -->
+      <div class="nav-hud-top">
+        <div id="navGuidanceCard" class="guidance-card" role="status" aria-live="polite">
+          Scan a QR code to start.
         </div>
-      </section>
+        <div id="navLowConfBanner" class="alert-banner" hidden></div>
+        <div id="navLevelChangeCard" class="alert-banner" hidden></div>
+      </div>
 
-      <section>
-        <h2>Destination</h2>
-        <input
-          id="navPoiSearch"
-          type="search"
-          placeholder="Search POIs by name or category..."
-          style="width: 100%"
-        />
-        <label class="muted"
-          ><input id="navAccessibleOnly" type="checkbox" /> Accessible route only</label
+      <!-- Right Floating Map Controls -->
+      <div class="map-controls">
+        <div class="level-pill-group">
+          <select id="navLevelSelect" aria-label="Select floor level"></select>
+          <button id="navSetLevelBtn" class="btn btn-secondary btn-sm" type="button">Set</button>
+        </div>
+
+        <div class="control-cluster">
+          <button
+            id="navRecenterBtn"
+            class="btn btn-icon"
+            type="button"
+            title="Recenter on my location"
+            aria-label="Recenter on my location"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+              <circle cx="12" cy="12" r="7" stroke-opacity="0.45"></circle>
+            </svg>
+          </button>
+          <button
+            id="navLostBtn"
+            class="btn btn-icon btn-danger"
+            type="button"
+            title="I'm lost, re-scan"
+            aria-label="I'm lost, re-scan"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </button>
+        </div>
+
+        <button id="navScanQrBtn" class="btn btn-primary fab-scan" type="button">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h3"></path>
+          </svg>
+          <span>Scan QR</span>
+        </button>
+      </div>
+
+      <!-- Bottom Sheet -->
+      <section class="bottom-sheet" aria-label="Navigation controls">
+        <button
+          id="navSheetHandle"
+          class="sheet-handle-btn"
+          type="button"
+          aria-label="Toggle sheet height"
         >
-        <div id="navPoiList" style="max-height: 160px; overflow-y: auto; margin-top: 6px"></div>
+          <span class="sheet-handle-bar"></span>
+        </button>
+
+        <div class="sheet-tabs" role="tablist">
+          <button
+            class="sheet-tab is-active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            data-sheet-tab="dest"
+          >
+            Destination
+          </button>
+          <button
+            class="sheet-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-sheet-tab="sensors"
+          >
+            Sensors
+          </button>
+          <button
+            class="sheet-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-sheet-tab="map"
+          >
+            Map &amp; Logs
+          </button>
+        </div>
+
+        <div class="sheet-body">
+          <!-- Tab 1: Destination -->
+          <div id="sheetPaneDest" class="sheet-pane" role="tabpanel">
+            <div class="search-row">
+              <input
+                id="navPoiSearch"
+                class="input-pill"
+                type="search"
+                placeholder="Search places or categories..."
+                autocomplete="off"
+              />
+            </div>
+            <div class="action-row">
+              <label class="toggle-pill">
+                <input id="navAccessibleOnly" type="checkbox" />
+                <span>Accessible route only</span>
+              </label>
+            </div>
+            <div id="navPoiList" class="poi-list"></div>
+          </div>
+
+          <!-- Tab 2: Sensors -->
+          <div id="sheetPaneSensors" class="sheet-pane" role="tabpanel" hidden>
+            <div class="action-row">
+              <button id="navEnableSensorsBtn" class="btn btn-primary" type="button">
+                Enable sensors
+              </button>
+              <span id="navSensorStatus" class="status-chip">Sensors inactive.</span>
+            </div>
+            <p class="muted-note">
+              Enable motion and orientation sensors for step-by-step dead reckoning, then scan any
+              QR anchor on the wall to lock your position.
+            </p>
+          </div>
+
+          <!-- Tab 3: Map & Logs -->
+          <div id="sheetPaneMap" class="sheet-pane" role="tabpanel" hidden>
+            <div class="action-row">
+              <button id="navLoadSampleBtn" class="btn btn-secondary" type="button">
+                Load Sample Building
+              </button>
+              <label class="btn btn-secondary" for="navMapFile">
+                Upload Map JSON
+                <input
+                  id="navMapFile"
+                  class="file-input-hidden"
+                  type="file"
+                  accept=".json,application/json"
+                />
+              </label>
+            </div>
+            <div id="navMapInfo" class="status-chip">No map loaded.</div>
+
+            <div class="action-row">
+              <button id="navExportLogBtn" class="btn btn-sm" type="button">
+                Export session log
+              </button>
+              <button id="navDeleteLogBtn" class="btn btn-danger btn-sm" type="button">
+                Delete stored log
+              </button>
+            </div>
+
+            <div class="action-row">
+              <label class="toggle-pill">
+                <input id="navDebugToggle" type="checkbox" />
+                <span>Debug overlay</span>
+              </label>
+            </div>
+            <div id="navDebugPanel" class="debug-box" hidden></div>
+
+            <p class="muted-note">
+              Privacy: No data leaves your device. Session logs contain motion sensor data and are
+              stored only in local IndexedDB until you export or delete them.
+            </p>
+          </div>
+        </div>
       </section>
 
-      <section>
-        <h2>Map &amp; Session Logs</h2>
-        <button id="navLoadSampleBtn" type="button">Load Sample Building</button>
-        <input id="navMapFile" type="file" accept=".json,application/json" />
-        <div id="navMapInfo" class="muted">No map loaded.</div>
-        <div style="margin-top: 6px">
-          <button id="navExportLogBtn" type="button">Export session log</button>
-          <button id="navDeleteLogBtn" class="danger" type="button">Delete stored log</button>
+      <!-- Full-Screen QR Modal -->
+      <div id="navQrModal" class="qr-modal" hidden>
+        <div class="qr-frame">
+          <video id="navQrVideo" playsinline></video>
         </div>
-        <label class="muted"><input id="navDebugToggle" type="checkbox" /> Debug overlay</label>
-        <div id="navDebugPanel" class="muted" hidden></div>
-        <p class="muted" style="margin: 6px 0 0">
-          Privacy: No data leaves your device. Session logs contain motion sensor data and are
-          stored only in local IndexedDB until you export or delete them.
-        </p>
-      </section>
+        <div id="navQrStatus" class="status-chip">Point camera at QR anchor...</div>
+        <button id="navCloseQrBtn" class="btn btn-danger" type="button">Close Camera</button>
+      </div>
     </main>
 
     <!-- Sensor Recorder (#recorder) -->
-    <main id="recorderView" hidden>
-      <section>
-        <h2>1. Map &amp; Device</h2>
-        <input type="file" id="mapFile" accept=".json,application/json" />
-        <div id="mapStatus" class="muted">No map loaded.</div>
-        <div style="margin-top: 8px">
-          <label for="deviceModel" class="muted">Device model:</label>
-          <input type="text" id="deviceModel" placeholder="e.g. iPhone 15 / Pixel 8" />
+    <main id="recorderView" class="recorder-shell" hidden>
+      <section class="rec-card">
+        <div class="rec-card-header">
+          <h2 class="rec-step-title">Map &amp; Device</h2>
+          <span class="rec-step-badge">Step 1</span>
+        </div>
+        <div class="action-row">
+          <label class="btn btn-secondary" for="mapFile">
+            Select Map JSON
+            <input
+              type="file"
+              id="mapFile"
+              class="file-input-hidden"
+              accept=".json,application/json"
+            />
+          </label>
+          <span id="mapStatus" class="status-chip">No map loaded.</span>
+        </div>
+        <div>
+          <input
+            type="text"
+            id="deviceModel"
+            class="input-pill"
+            placeholder="Device model (e.g. iPhone 15 / Pixel 8)"
+            aria-label="Device model"
+          />
         </div>
       </section>
 
-      <section>
-        <h2>2. Sensors &amp; Calibration</h2>
-        <button id="enableSensorsBtn" type="button">Enable sensors</button>
-        <span id="sensorStatus" class="muted">Sensors inactive.</span>
-        <p class="muted" style="margin: 6px 0 0">
-          Carry mode: hold phone roughly flat in front of you.
-        </p>
+      <section class="rec-card">
+        <div class="rec-card-header">
+          <h2 class="rec-step-title">Sensors &amp; Calibration</h2>
+          <span class="rec-step-badge">Step 2</span>
+        </div>
+        <div class="action-row">
+          <button id="enableSensorsBtn" class="btn btn-primary" type="button">
+            Enable sensors
+          </button>
+          <span id="sensorStatus" class="status-chip">Sensors inactive.</span>
+        </div>
+        <p class="muted-note">Carry mode: hold phone roughly flat in front of you.</p>
       </section>
 
-      <section>
-        <h2>3. Record Walk</h2>
-        <button id="startBtn" type="button" disabled>Hold still 3s &amp; Start</button>
-        <button id="stopBtn" type="button" class="danger" disabled>Stop</button>
-        <div id="recordStatus" style="margin-top: 8px">Idle.</div>
-        <div id="liveStats" class="muted">Samples: 0 | Rate: 0.0 Hz | Steps: 0</div>
+      <section class="rec-card">
+        <div class="rec-card-header">
+          <h2 class="rec-step-title">Record Walk</h2>
+          <span class="rec-step-badge">Step 3</span>
+        </div>
+        <div class="action-row">
+          <button id="startBtn" class="btn btn-primary" type="button" disabled>
+            Hold still 3s &amp; Start
+          </button>
+          <button id="stopBtn" class="btn btn-danger" type="button" disabled>Stop</button>
+        </div>
+        <div id="recordStatus" class="status-chip">Idle.</div>
+        <div id="liveStats" class="stats-bar">Samples: 0 | Rate: 0.0 Hz | Steps: 0</div>
       </section>
 
-      <section>
-        <h2>4. Ground-Truth Markers</h2>
-        <p class="muted" style="margin: 0 0 8px">
+      <section class="rec-card">
+        <div class="rec-card-header">
+          <h2 class="rec-step-title">Ground-Truth Markers</h2>
+          <span class="rec-step-badge">Step 4</span>
+        </div>
+        <p class="muted-note">
           Pause 2 seconds standing still on the marker before tapping Checkpoint.
         </p>
-        <div>
-          <select id="poiSelect" disabled></select>
-          <button id="checkpointBtn" type="button" disabled>Checkpoint (POI)</button>
+        <div class="rec-field-row">
+          <select id="poiSelect" class="select-pill" disabled aria-label="Select POI"></select>
+          <button id="checkpointBtn" class="btn btn-secondary" type="button" disabled>
+            Checkpoint
+          </button>
         </div>
-        <div style="margin-top: 6px">
-          <select id="anchorSelect" disabled></select>
-          <button id="anchorBtn" type="button" disabled>Anchor scan</button>
+        <div class="rec-field-row">
+          <select
+            id="anchorSelect"
+            class="select-pill"
+            disabled
+            aria-label="Select QR anchor"
+          ></select>
+          <button id="anchorBtn" class="btn btn-secondary" type="button" disabled>
+            Anchor scan
+          </button>
         </div>
       </section>
 
-      <section>
-        <h2>5. Export NDJSON</h2>
-        <button id="downloadBtn" type="button" disabled>Download .ndjson</button>
-        <button id="shareBtn" type="button" disabled>Share</button>
+      <section class="rec-card">
+        <div class="rec-card-header">
+          <h2 class="rec-step-title">Export NDJSON</h2>
+          <span class="rec-step-badge">Step 5</span>
+        </div>
+        <div class="action-row">
+          <button id="downloadBtn" class="btn btn-primary" type="button" disabled>
+            Download .ndjson
+          </button>
+          <button id="shareBtn" class="btn btn-secondary" type="button" disabled>Share</button>
+        </div>
       </section>
     </main>
 

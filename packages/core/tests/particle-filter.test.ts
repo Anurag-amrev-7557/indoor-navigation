@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import sampleBuilding from '../fixtures/sample-building.json' with { type: 'json' };
 import {
+  HeadingEstimator,
   PositioningEngine,
+  StepDetector,
   buildRoutingGraph,
   computeWalkMetrics,
   findRoute,
@@ -235,5 +237,50 @@ describe('PositioningEngine', () => {
       `[perf] 201-room particle filter (${String(perfWalk.stepEvents.length)} steps): ${avgStepMs.toFixed(3)} ms/step`,
     );
     expect(avgStepMs).toBeLessThan(5);
+  });
+
+  it('tracks full raw-sensor pipeline (StepDetector -> HeadingEstimator -> PositioningEngine) under 1.5 m median error', () => {
+    const map = getSampleMap();
+    const graph = buildRoutingGraph(map);
+    const routeRes = findRoute(graph, 'qr-l0-entrance', 'poi-l1-conf-a');
+    expect(routeRes.ok).toBe(true);
+    if (!routeRes.ok) return;
+
+    const walk = simulateWalk(map, routeRes.route, {
+      seed: 42,
+      noiseProfile: 'medium',
+      includeRawSamples: true,
+    });
+    const startAnchor = map.qrAnchors[0];
+    const firstGt = walk.groundTruth[0];
+    if (startAnchor === undefined || firstGt === undefined) {
+      throw new Error('Expected start anchor and ground truth');
+    }
+
+    const sd = new StepDetector();
+    const he = new HeadingEstimator({ initialHeadingDeg: firstGt.headingDeg });
+    const pf = new PositioningEngine(map, { seed: 1, particleCount: 400 });
+    pf.initFromAnchor({ ...startAnchor, headingDeg: firstGt.headingDeg });
+
+    const ests = [];
+    let connIdx = 0;
+    for (const s of walk.rawSamples) {
+      const nc = walk.connectorTransitions[connIdx];
+      if (nc !== undefined && s.t >= nc.t) {
+        pf.onConnectorTransition(nc.connectorId, nc.toLevelOrdinal);
+        connIdx++;
+      }
+      const h = he.update(s);
+      const step = sd.update(s.accel, s.t);
+      if (step !== null) {
+        pf.onStep({ t: step.t, stepLengthM: step.stepLengthM, headingRad: h });
+        const est = pf.getEstimate();
+        if (est !== null) ests.push(est);
+      }
+    }
+
+    const metrics = computeWalkMetrics(walk.groundTruth, ests);
+    expect(ests.length).toBe(walk.groundTruth.length);
+    expect(metrics.medianErrorM).toBeLessThan(1.5);
   });
 });
