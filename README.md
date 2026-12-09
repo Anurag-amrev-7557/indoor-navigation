@@ -21,7 +21,7 @@ flowchart LR
 | :-------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`packages/core`](file:///Users/anurag/Downloads/Indoor%20Navigation/packages/core)     | Pure TypeScript map schema (`zod`), structural/spatial validator, visibility-graph A* router, turn-by-turn instructions, `StepDetector`, `HeadingEstimator`, `PositioningEngine` (particle filter), `NavSession`, simulator, and NDJSON replayer. Zero browser/Node APIs.            |
 | [`packages/author`](file:///Users/anurag/Downloads/Indoor%20Navigation/packages/author) | Canvas-based web map authoring tool: floor-plan scale calibration, walkable polygons & holes, vertex/edge snapping & edge splitting, auto-connected doors, multi-level connectors, POIs, QR anchors with facing handles, printable A4 QR sheets, live validation, and route preview. |
-| [`packages/app`](file:///Users/anurag/Downloads/Indoor%20Navigation/packages/app)       | Offline-first Vite PWA (`jsQR` camera scanner, `NavSession`, y-up map canvas, IndexedDB map/graph cache, Service Worker) plus `#recorder` mode for raw IMU logging.                                                                                                                  |
+| [`packages/app`](file:///Users/anurag/Downloads/Indoor%20Navigation/packages/app)       | Offline-first Vite PWA (`jsQR` camera scanner, `NavSession`, y-up map canvas, turn-by-turn HUD, built-in **▶ Watch Demo** simulator playback, IndexedDB map/graph cache, Service Worker) plus `#recorder` mode for raw IMU logging.                                                  |
 | [`packages/tools`](file:///Users/anurag/Downloads/Indoor%20Navigation/packages/tools)   | Node CLI suite: `summarize-log` (map-free sensor diagnostics), `eval-log` (single-run ablation + CSV/SVG), `field-report` (multi-run Markdown report + `--anonymize`), and `tune` (LOO / 5-fold CV parameter search).                                                                |
 
 ## Simulated Ablation Benchmark (201-Room, 3-Floor Venue)
@@ -30,22 +30,35 @@ flowchart LR
 
 | Noise Profile | PDR Only | PDR + Map | PDR + Map + QR (40 m) |
 | :------------ | :------: | :-------: | :-------------------: |
-| `low`         |  4.00 m  |  2.35 m   |      **0.95 m**       |
-| `medium`      |  6.28 m  |  3.06 m   |      **1.34 m**       |
-| `high`        | 10.92 m  |  5.10 m   |      **1.38 m**       |
+| `low`         |  4.00 m  |  2.35 m   |      **1.06 m**       |
+| `medium`      |  6.28 m  |  3.06 m   |      **1.66 m**       |
+| `high`        | 10.92 m  |  5.10 m   |      **1.46 m**       |
 
-- **Per-step filter update**: ~`0.34 ms/step` (target: `< 5 ms`)
-- **Graph build (1,995 nodes)**: ~`0.35–0.50 s`, median route time ~`3–4 ms`
+- **Per-step filter update**: ~`0.36 ms/step` (target: `< 5 ms`)
+- **Graph build (1,995 nodes)**: ~`0.45–0.65 s`, median route time ~`8–16 ms`
 - **Map-constrained wall crossings**: `0`
 
 _(Real-world field results and mapping-time metrics will be added here after the 15-route pilot evaluation.)_
 
-## Known Limitations (v1)
+## Honest Scope & Known Limitations (v1)
 
-- **Carry mode**: Assumes the phone is held roughly steady in front of the user; pocket and swinging-arm carry modes are out of scope.
-- **Escalators**: Modeled as bidirectional vertical connectors in the routing graph.
-- **Openings**: Every `Opening` requires two interior `WalkablePolygon` IDs (`connects: [idA, idB]`); openings to the exterior are not represented.
-- **Floor transitions**: Level changes require manual user confirmation (`"I arrived on Level X"`); barometer-based floor detection is not included.
+### What Is Verified Today (No ML Required)
+
+- **Zero wall crossings** via strict polygon & portal segment constraints (`PositioningEngine`).
+- **ZUPT gyro-bias cancellation & compass innovation gating** (`HeadingEstimator`) to bound heading drift and reject brief magnetic spikes.
+- **Deterministic, reproducible evaluation** (`SeededRandom`, NDJSON replay, `eval-log`, `field-report`, LOO/5-fold CV `tune`).
+- **Live PWA & Interactive Demo**: Deployed at [anurag-amrev-7557.github.io/indoor-navigation](https://anurag-amrev-7557.github.io/indoor-navigation/) with built-in **▶ Watch Demo** mode.
+
+### Explicit v1 Boundaries & Future v2/ML Frontiers
+
+| Area                   | Current v1 Scope                                                                                 | Known Limitation / Future v2 Path                                                                   |
+| :--------------------- | :----------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Carry Mode**         | Phone held roughly in front (`±55°` pitch) for turn-by-turn viewing.                             | Pocket, handbag, and swinging-arm carry modes are out of scope (would require neural IMU odometry). |
+| **Floor Transitions**  | Manual user confirmation (`"I arrived on Level X"`) or scanning a QR anchor on the target floor. | Automatic floor-change detection requires barometer/pressure sensor fusion.                         |
+| **Localization Reset** | Scanned QR anchors (`indoornav:v1:<mapId>:<anchorId>`).                                          | Continuous camera-only visual positioning (VPS) without QR codes is out of scope.                   |
+| **Escalators**         | Modeled as bidirectional vertical connectors in the routing graph.                               | One-way / directional escalator constraints are not yet modeled.                                    |
+| **Exterior Openings**  | Every `Opening` connects two interior `WalkablePolygon` IDs (`connects: [idA, idB]`).            | Doors/exits leading outside the mapped building are not represented.                                |
+| **Field Validation**   | Benchmarks above are from the seeded 201-room simulator.                                         | Real-vs-simulated gap requires the 15-route physical pilot via `field-report`.                      |
 
 ## Privacy
 
