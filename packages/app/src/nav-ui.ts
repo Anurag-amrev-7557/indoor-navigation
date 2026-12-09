@@ -86,52 +86,6 @@ export function initNavigationUi(): void {
   let canvasDpr = 1;
   const scanner = new QrCameraScanner();
 
-  const navShell = byId('navView');
-  const sheetHandle = byId('navSheetHandle');
-  const sheetTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sheet-tab]'));
-  const sheetPanes: Record<string, HTMLElement> = {
-    dest: byId('sheetPaneDest'),
-    sensors: byId('sheetPaneSensors'),
-    map: byId('sheetPaneMap'),
-  };
-
-  function setSheetTab(tabKey: string): void {
-    for (const tab of sheetTabs) {
-      const active = tab.dataset.sheetTab === tabKey;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', String(active));
-    }
-    for (const [key, pane] of Object.entries(sheetPanes)) {
-      pane.hidden = key !== tabKey;
-    }
-  }
-
-  for (const tab of sheetTabs) {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset.sheetTab;
-      if (key !== undefined) setSheetTab(key);
-      if (navShell.classList.contains('sheet-collapsed')) {
-        navShell.classList.remove('sheet-collapsed');
-      }
-    });
-  }
-
-  sheetHandle.addEventListener('click', () => {
-    if (navShell.classList.contains('sheet-expanded')) {
-      navShell.classList.remove('sheet-expanded');
-      navShell.classList.add('sheet-collapsed');
-    } else if (navShell.classList.contains('sheet-collapsed')) {
-      navShell.classList.remove('sheet-collapsed');
-    } else {
-      navShell.classList.add('sheet-expanded');
-    }
-  });
-
-  poiSearch.addEventListener('focus', () => {
-    navShell.classList.remove('sheet-collapsed');
-    navShell.classList.add('sheet-expanded');
-  });
-
   const viewport: Viewport = {
     panX: 12,
     panY: 4,
@@ -267,10 +221,10 @@ export function initNavigationUi(): void {
           const snap = session.setDestination(poi.id, {
             accessibleOnly: accessibleToggle.checked,
           });
-          navShell.classList.remove('sheet-expanded');
           void requestWakeLock();
           renderPoiList();
           updateUi(snap);
+          window.dispatchEvent(new CustomEvent('nav:tab', { detail: 'map' }));
         });
         poiList.appendChild(btn);
       }

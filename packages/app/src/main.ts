@@ -4,8 +4,10 @@ import { initRecorderUi } from './recorder-ui.js';
 
 const navView = document.getElementById('navView');
 const recorderView = document.getElementById('recorderView');
-const tabNav = document.getElementById('tabNav');
-const tabRecorder = document.getElementById('tabRecorder');
+const navMapPane = document.getElementById('navMapPane');
+const navDestPane = document.getElementById('navDestPane');
+const navSetupPane = document.getElementById('navSetupPane');
+const appTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-app-tab]'));
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 
 const THEME_STORAGE_KEY = 'indoornav-theme';
@@ -38,15 +40,32 @@ function initTheme(): void {
 
 initTheme();
 
+type AppTab = 'map' | 'dest' | 'setup' | 'recorder';
+
 let navInitialized = false;
 let recorderInitialized = false;
+let activeNavTab: 'map' | 'dest' | 'setup' = 'map';
+
+function setAppTabUi(tab: AppTab): void {
+  for (const btn of appTabs) {
+    const isActive = btn.dataset.appTab === tab;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  }
+  const isRecorder = tab === 'recorder';
+  if (navView !== null) navView.hidden = isRecorder;
+  if (recorderView !== null) recorderView.hidden = !isRecorder;
+  if (!isRecorder) {
+    activeNavTab = tab;
+    if (navMapPane !== null) navMapPane.hidden = tab !== 'map';
+    if (navDestPane !== null) navDestPane.hidden = tab !== 'dest';
+    if (navSetupPane !== null) navSetupPane.hidden = tab !== 'setup';
+  }
+}
 
 function syncRoute(): void {
   const isRecorder = window.location.hash === '#recorder';
-  if (navView !== null) navView.hidden = isRecorder;
-  if (recorderView !== null) recorderView.hidden = !isRecorder;
-  tabNav?.classList.toggle('is-active', !isRecorder);
-  tabRecorder?.classList.toggle('is-active', isRecorder);
+  setAppTabUi(isRecorder ? 'recorder' : activeNavTab);
 
   if (isRecorder && !recorderInitialized) {
     recorderInitialized = true;
@@ -54,10 +73,49 @@ function syncRoute(): void {
   } else if (!isRecorder && !navInitialized) {
     navInitialized = true;
     initNavigationUi();
-  } else if (!isRecorder) {
+  } else if (!isRecorder && activeNavTab === 'map') {
     window.dispatchEvent(new Event('resize'));
   }
 }
+
+for (const btn of appTabs) {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.appTab as AppTab | undefined;
+    if (tab === undefined) return;
+    if (tab === 'recorder') {
+      if (window.location.hash !== '#recorder') {
+        window.location.hash = '#recorder';
+      } else {
+        syncRoute();
+      }
+      return;
+    }
+    activeNavTab = tab;
+    if (window.location.hash === '#recorder') {
+      window.location.hash = '#nav';
+    } else {
+      setAppTabUi(tab);
+      if (tab === 'map') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }
+  });
+}
+
+window.addEventListener('nav:tab', (ev) => {
+  const detail = (ev as CustomEvent<string>).detail;
+  if (detail === 'map' || detail === 'dest' || detail === 'setup') {
+    activeNavTab = detail;
+    if (window.location.hash === '#recorder') {
+      window.location.hash = '#nav';
+    } else {
+      setAppTabUi(detail);
+      if (detail === 'map') {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }
+  }
+});
 
 window.addEventListener('hashchange', syncRoute);
 syncRoute();

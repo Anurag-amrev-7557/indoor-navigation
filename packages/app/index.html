@@ -18,176 +18,137 @@
       <button id="swReloadBtn" class="btn btn-primary btn-sm" type="button">Reload</button>
     </div>
 
+    <!-- Minimal Top Header (Brand + Theme Toggle Only) -->
     <header class="app-header">
       <h1 class="brand-title">IndoorNav</h1>
-      <div class="header-actions">
-        <nav class="segmented-nav" aria-label="App mode">
-          <a id="tabNav" href="#nav" class="is-active">Navigate</a>
-          <a id="tabRecorder" href="#recorder">Recorder</a>
-        </nav>
-        <button
-          id="themeToggleBtn"
-          class="theme-btn"
-          type="button"
-          title="Switch Light / Dark theme"
-          aria-label="Switch Light or Dark theme"
+      <button
+        id="themeToggleBtn"
+        class="theme-btn"
+        type="button"
+        title="Switch Light / Dark theme"
+        aria-label="Switch Light or Dark theme"
+      >
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="4"></circle>
-            <path
-              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-            ></path>
-          </svg>
-        </button>
-      </div>
+          <circle cx="12" cy="12" r="4"></circle>
+          <path
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+          ></path>
+        </svg>
+      </button>
     </header>
 
-    <!-- Navigation PWA (Default) -->
+    <!-- Navigation Views -->
     <main id="navView" class="nav-shell">
-      <div class="map-stage">
-        <canvas id="navCanvas"></canvas>
-      </div>
-
-      <!-- Edge-to-Edge Guidance Strip -->
-      <div class="nav-hud-top">
-        <div id="navGuidanceCard" class="guidance-strip" role="status" aria-live="polite">
-          Scan a QR code to start.
-        </div>
-        <div id="navLowConfBanner" class="alert-strip" hidden></div>
-        <div id="navLevelChangeCard" class="alert-strip" hidden></div>
-      </div>
-
-      <!-- Map Controls -->
-      <div class="map-controls">
-        <div class="level-pill-group">
-          <select id="navLevelSelect" aria-label="Select floor level"></select>
-          <button id="navSetLevelBtn" class="btn btn-secondary btn-sm" type="button">Set</button>
+      <!-- Tab 1: Map -->
+      <div id="navMapPane" class="map-pane" role="tabpanel">
+        <div class="map-stage">
+          <canvas id="navCanvas"></canvas>
         </div>
 
-        <div class="control-row">
-          <button
-            id="navRecenterBtn"
-            class="btn btn-secondary btn-icon"
-            type="button"
-            title="Recenter on my location"
-            aria-label="Recenter on my location"
-          >
+        <div class="nav-hud-top">
+          <div id="navGuidanceCard" class="guidance-strip" role="status" aria-live="polite">
+            Scan a QR code to start.
+          </div>
+          <div id="navLowConfBanner" class="alert-strip" hidden></div>
+          <div id="navLevelChangeCard" class="alert-strip" hidden></div>
+        </div>
+
+        <div class="map-controls">
+          <div class="level-pill-group">
+            <select id="navLevelSelect" aria-label="Select floor level"></select>
+            <button id="navSetLevelBtn" class="btn btn-secondary btn-sm" type="button">Set</button>
+          </div>
+
+          <div class="control-row">
+            <button
+              id="navRecenterBtn"
+              class="btn btn-secondary btn-icon"
+              type="button"
+              title="Recenter on my location"
+              aria-label="Recenter on my location"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+                <circle cx="12" cy="12" r="7" stroke-opacity="0.45"></circle>
+              </svg>
+            </button>
+            <button
+              id="navLostBtn"
+              class="btn btn-danger btn-icon"
+              type="button"
+              title="I'm lost, re-scan"
+              aria-label="I'm lost, re-scan"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </button>
+          </div>
+
+          <button id="navScanQrBtn" class="btn btn-primary fab-scan" type="button">
             <svg
-              width="18"
-              height="18"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.2"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
-              <circle cx="12" cy="12" r="7" stroke-opacity="0.45"></circle>
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h3"></path>
             </svg>
-          </button>
-          <button
-            id="navLostBtn"
-            class="btn btn-danger btn-icon"
-            type="button"
-            title="I'm lost, re-scan"
-            aria-label="I'm lost, re-scan"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-              <line x1="12" y1="17" x2="12.01" y2="17"></line>
-            </svg>
+            <span>Scan QR</span>
           </button>
         </div>
-
-        <button id="navScanQrBtn" class="btn btn-primary fab-scan" type="button">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h3"></path>
-          </svg>
-          <span>Scan QR</span>
-        </button>
       </div>
 
-      <!-- Unified Bottom Sheet -->
-      <section class="bottom-sheet" aria-label="Navigation controls">
-        <button
-          id="navSheetHandle"
-          class="sheet-handle-btn"
-          type="button"
-          aria-label="Toggle sheet height"
-        >
-          <span class="sheet-handle-bar"></span>
-        </button>
-
-        <div class="sheet-tabs" role="tablist">
-          <button
-            class="sheet-tab is-active"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            data-sheet-tab="dest"
-          >
-            Destination
-          </button>
-          <button
-            class="sheet-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            data-sheet-tab="sensors"
-          >
-            Sensors
-          </button>
-          <button
-            class="sheet-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            data-sheet-tab="map"
-          >
-            Map &amp; Logs
-          </button>
-        </div>
-
-        <div class="sheet-body">
-          <!-- Tab 1: Destination -->
-          <div id="sheetPaneDest" class="sheet-pane" role="tabpanel">
+      <!-- Tab 2: Destinations -->
+      <div id="navDestPane" class="page-scroll" role="tabpanel" hidden>
+        <div class="page-container">
+          <section class="editorial-section">
+            <div class="section-head">
+              <span class="text-eyebrow">Navigation</span>
+              <h2 class="text-heading">Destinations</h2>
+              <p class="text-caption">Select a place to start turn-by-turn guidance.</p>
+            </div>
             <input
               id="navPoiSearch"
               class="input-pill"
@@ -202,24 +163,35 @@
               </label>
             </div>
             <div id="navPoiList" class="poi-list"></div>
-          </div>
+          </section>
+        </div>
+      </div>
 
-          <!-- Tab 2: Sensors -->
-          <div id="sheetPaneSensors" class="sheet-pane" role="tabpanel" hidden>
+      <!-- Tab 3: Setup (Sensors + Map & Logs) -->
+      <div id="navSetupPane" class="page-scroll" role="tabpanel" hidden>
+        <div class="page-container">
+          <section class="editorial-section">
+            <div class="section-head">
+              <span class="text-eyebrow">Positioning</span>
+              <h2 class="text-heading">Sensors</h2>
+              <p class="text-caption">
+                Enable motion and orientation sensors for step-by-step dead reckoning, then scan any
+                QR anchor to lock your position.
+              </p>
+            </div>
             <div class="action-row">
               <button id="navEnableSensorsBtn" class="btn btn-primary" type="button">
                 Enable sensors
               </button>
               <span id="navSensorStatus" class="status-chip">Sensors inactive.</span>
             </div>
-            <p class="text-caption">
-              Enable motion and orientation sensors for step-by-step dead reckoning, then scan any
-              QR anchor on the wall to lock your position.
-            </p>
-          </div>
+          </section>
 
-          <!-- Tab 3: Map & Logs -->
-          <div id="sheetPaneMap" class="sheet-pane" role="tabpanel" hidden>
+          <section class="editorial-section">
+            <div class="section-head">
+              <span class="text-eyebrow">Venue</span>
+              <h2 class="text-heading">Map Source</h2>
+            </div>
             <div class="action-row">
               <button id="navLoadSampleBtn" class="btn btn-secondary" type="button">
                 Load Sample Building
@@ -247,7 +219,17 @@
               </button>
             </div>
             <div id="navMapInfo" class="status-chip">No map loaded.</div>
+          </section>
 
+          <section class="editorial-section">
+            <div class="section-head">
+              <span class="text-eyebrow">Diagnostics</span>
+              <h2 class="text-heading">Session Logs &amp; Debug</h2>
+              <p class="text-caption">
+                Privacy: No data leaves your device. Session logs contain motion sensor data and are
+                stored only in local IndexedDB until you export or delete them.
+              </p>
+            </div>
             <div class="action-row">
               <button id="navExportLogBtn" class="btn btn-sm" type="button">
                 Export session log
@@ -256,7 +238,6 @@
                 Delete stored log
               </button>
             </div>
-
             <div class="action-row">
               <label class="toggle-pill">
                 <input id="navDebugToggle" type="checkbox" />
@@ -264,14 +245,9 @@
               </label>
             </div>
             <div id="navDebugPanel" class="debug-box" hidden></div>
-
-            <p class="text-caption">
-              Privacy: No data leaves your device. Session logs contain motion sensor data and are
-              stored only in local IndexedDB until you export or delete them.
-            </p>
-          </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       <!-- Full-Screen QR Modal -->
       <div id="navQrModal" class="qr-modal" hidden>
@@ -283,105 +259,197 @@
       </div>
     </main>
 
-    <!-- Sensor Recorder (#recorder) — Card-Free Apple Editorial Layout -->
-    <main id="recorderView" class="recorder-shell" hidden>
-      <section class="rec-section">
-        <div class="rec-section-head">
-          <span class="text-eyebrow">Step 1</span>
-          <h2 class="text-heading">Map &amp; Device</h2>
-        </div>
-        <div class="action-row">
-          <label class="btn btn-secondary" for="mapFile">
-            Select Map JSON
-            <input
-              type="file"
-              id="mapFile"
-              class="file-input-hidden"
-              accept=".json,application/json"
-            />
-          </label>
-          <span id="mapStatus" class="status-chip">No map loaded.</span>
-        </div>
-        <input
-          type="text"
-          id="deviceModel"
-          class="input-pill"
-          placeholder="Device model (e.g. iPhone 15 / Pixel 8)"
-          aria-label="Device model"
-        />
-      </section>
+    <!-- Tab 4: Sensor Recorder (#recorder) -->
+    <main id="recorderView" class="page-scroll" hidden>
+      <div class="page-container">
+        <section class="editorial-section">
+          <div class="section-head">
+            <span class="text-eyebrow">Step 1</span>
+            <h2 class="text-heading">Map &amp; Device</h2>
+          </div>
+          <div class="action-row">
+            <label class="btn btn-secondary" for="mapFile">
+              Select Map JSON
+              <input
+                type="file"
+                id="mapFile"
+                class="file-input-hidden"
+                accept=".json,application/json"
+              />
+            </label>
+            <span id="mapStatus" class="status-chip">No map loaded.</span>
+          </div>
+          <input
+            type="text"
+            id="deviceModel"
+            class="input-pill"
+            placeholder="Device model (e.g. iPhone 15 / Pixel 8)"
+            aria-label="Device model"
+          />
+        </section>
 
-      <section class="rec-section">
-        <div class="rec-section-head">
-          <span class="text-eyebrow">Step 2</span>
-          <h2 class="text-heading">Sensors &amp; Calibration</h2>
-          <p class="text-caption">Carry mode: hold phone roughly flat in front of you.</p>
-        </div>
-        <div class="action-row">
-          <button id="enableSensorsBtn" class="btn btn-primary" type="button">
-            Enable sensors
-          </button>
-          <span id="sensorStatus" class="status-chip">Sensors inactive.</span>
-        </div>
-      </section>
+        <section class="editorial-section">
+          <div class="section-head">
+            <span class="text-eyebrow">Step 2</span>
+            <h2 class="text-heading">Sensors &amp; Calibration</h2>
+            <p class="text-caption">Carry mode: hold phone roughly flat in front of you.</p>
+          </div>
+          <div class="action-row">
+            <button id="enableSensorsBtn" class="btn btn-primary" type="button">
+              Enable sensors
+            </button>
+            <span id="sensorStatus" class="status-chip">Sensors inactive.</span>
+          </div>
+        </section>
 
-      <section class="rec-section">
-        <div class="rec-section-head">
-          <span class="text-eyebrow">Step 3</span>
-          <h2 class="text-heading">Record Walk</h2>
-        </div>
-        <div class="action-row">
-          <button id="startBtn" class="btn btn-primary" type="button" disabled>
-            Hold still 3s &amp; Start
-          </button>
-          <button id="stopBtn" class="btn btn-danger" type="button" disabled>Stop</button>
-        </div>
-        <div class="action-row">
-          <span id="recordStatus" class="status-chip">Idle.</span>
-          <span id="liveStats" class="stats-strip">Samples: 0 | Rate: 0.0 Hz | Steps: 0</span>
-        </div>
-      </section>
+        <section class="editorial-section">
+          <div class="section-head">
+            <span class="text-eyebrow">Step 3</span>
+            <h2 class="text-heading">Record Walk</h2>
+          </div>
+          <div class="action-row">
+            <button id="startBtn" class="btn btn-primary" type="button" disabled>
+              Hold still 3s &amp; Start
+            </button>
+            <button id="stopBtn" class="btn btn-danger" type="button" disabled>Stop</button>
+          </div>
+          <div class="action-row">
+            <span id="recordStatus" class="status-chip">Idle.</span>
+            <span id="liveStats" class="stats-strip">Samples: 0 | Rate: 0.0 Hz | Steps: 0</span>
+          </div>
+        </section>
 
-      <section class="rec-section">
-        <div class="rec-section-head">
-          <span class="text-eyebrow">Step 4</span>
-          <h2 class="text-heading">Ground-Truth Markers</h2>
-          <p class="text-caption">
-            Pause 2 seconds standing still on the marker before tapping Checkpoint.
-          </p>
-        </div>
-        <div class="rec-field-row">
-          <select id="poiSelect" class="select-pill" disabled aria-label="Select POI"></select>
-          <button id="checkpointBtn" class="btn btn-secondary" type="button" disabled>
-            Checkpoint
-          </button>
-        </div>
-        <div class="rec-field-row">
-          <select
-            id="anchorSelect"
-            class="select-pill"
-            disabled
-            aria-label="Select QR anchor"
-          ></select>
-          <button id="anchorBtn" class="btn btn-secondary" type="button" disabled>
-            Anchor scan
-          </button>
-        </div>
-      </section>
+        <section class="editorial-section">
+          <div class="section-head">
+            <span class="text-eyebrow">Step 4</span>
+            <h2 class="text-heading">Ground-Truth Markers</h2>
+            <p class="text-caption">
+              Pause 2 seconds standing still on the marker before tapping Checkpoint.
+            </p>
+          </div>
+          <div class="rec-field-row">
+            <select id="poiSelect" class="select-pill" disabled aria-label="Select POI"></select>
+            <button id="checkpointBtn" class="btn btn-secondary" type="button" disabled>
+              Checkpoint
+            </button>
+          </div>
+          <div class="rec-field-row">
+            <select
+              id="anchorSelect"
+              class="select-pill"
+              disabled
+              aria-label="Select QR anchor"
+            ></select>
+            <button id="anchorBtn" class="btn btn-secondary" type="button" disabled>
+              Anchor scan
+            </button>
+          </div>
+        </section>
 
-      <section class="rec-section">
-        <div class="rec-section-head">
-          <span class="text-eyebrow">Step 5</span>
-          <h2 class="text-heading">Export NDJSON</h2>
-        </div>
-        <div class="action-row">
-          <button id="downloadBtn" class="btn btn-primary" type="button" disabled>
-            Download .ndjson
-          </button>
-          <button id="shareBtn" class="btn btn-secondary" type="button" disabled>Share</button>
-        </div>
-      </section>
+        <section class="editorial-section">
+          <div class="section-head">
+            <span class="text-eyebrow">Step 5</span>
+            <h2 class="text-heading">Export NDJSON</h2>
+          </div>
+          <div class="action-row">
+            <button id="downloadBtn" class="btn btn-primary" type="button" disabled>
+              Download .ndjson
+            </button>
+            <button id="shareBtn" class="btn btn-secondary" type="button" disabled>Share</button>
+          </div>
+        </section>
+      </div>
     </main>
+
+    <!-- Single Unified Bottom Navigation Bar -->
+    <nav class="bottom-tab-bar" role="tablist" aria-label="Primary navigation">
+      <button
+        class="tab-item is-active"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        data-app-tab="map"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+          <line x1="9" y1="3" x2="9" y2="18"></line>
+          <line x1="15" y1="6" x2="15" y2="21"></line>
+        </svg>
+        <span>Map</span>
+      </button>
+
+      <button class="tab-item" type="button" role="tab" aria-selected="false" data-app-tab="dest">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <span>Destinations</span>
+      </button>
+
+      <button class="tab-item" type="button" role="tab" aria-selected="false" data-app-tab="setup">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+          <circle cx="9" cy="7" r="2.5"></circle>
+          <circle cx="15" cy="17" r="2.5"></circle>
+        </svg>
+        <span>Setup</span>
+      </button>
+
+      <button
+        class="tab-item"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        data-app-tab="recorder"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="8"></circle>
+          <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
+        </svg>
+        <span>Recorder</span>
+      </button>
+    </nav>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
