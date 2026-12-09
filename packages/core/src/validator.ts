@@ -247,6 +247,27 @@ function validateLevel(
     openingIds.add(opening.id);
     const [idA, idB] = opening.connects;
     const areaA = areaById.get(idA);
+    if (idB === undefined) {
+      if (areaA === undefined) {
+        issues.push({
+          code: 'INVALID_OPENING_CONNECTS',
+          message: `Exterior opening "${opening.id}" references unknown walkable area "${idA}" on level ${String(level.ordinal)}.`,
+          entityId: opening.id,
+          levelOrdinal: level.ordinal,
+        });
+        continue;
+      }
+      if (!segmentLiesOnRingBoundary(opening.line, areaA.outer)) {
+        issues.push({
+          code: 'OPENING_NOT_ON_BOUNDARY',
+          message: `Exterior opening "${opening.id}" line must lie on the boundary of "${idA}".`,
+          entityId: opening.id,
+          levelOrdinal: level.ordinal,
+        });
+      }
+      continue;
+    }
+
     const areaB = areaById.get(idB);
 
     if (idA === idB || areaA === undefined || areaB === undefined) {

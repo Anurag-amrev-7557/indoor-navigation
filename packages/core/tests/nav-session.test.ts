@@ -224,4 +224,66 @@ describe('NavSession & scan-pose heading', () => {
     expect(minFirstStepDist).toBeLessThan(initialDist);
     expect(maxStepIdx).toBeGreaterThan(initialStepIdx);
   });
+
+  it('auto-confirms level transition when barometer altitude rises >= 2.2 m at a connector', () => {
+    const map = getSampleMap();
+    const graph = buildRoutingGraph(map);
+    const routeRes = findRoute(graph, 'qr-l0-entrance', 'poi-l1-conf-a');
+    if (!routeRes.ok) throw new Error('Expected route');
+
+    const session = new NavSession(map, { graph, seed: 42 });
+    session.onQrScanned(formatQrPayload(map.id, 'qr-l0-entrance'), 0);
+    session.setDestination('poi-l1-conf-a');
+
+    const leg0 = routeRes.route.legs[0];
+    if (leg0 === undefined || leg0.points.length < 2) throw new Error('Expected leg 0');
+    const p0 = leg0.points[0];
+    const p1 = leg0.points[leg0.points.length - 1];
+    if (p0 === undefined || p1 === undefined) throw new Error('Expected leg endpoints');
+    const bearingDeg = ((Math.atan2(p1[0] - p0[0], p1[1] - p0[1]) * 180) / Math.PI + 360) % 360;
+
+    let sawAwaiting = false;
+    let autoTransitionedToL1 = false;
+    let t = 0.02;
+    // Walk 4 steps (~2.8 m) directly toward the lift landing with baseline pressure 1013.25 hPa
+    for (let stepIdx = 0; stepIdx < 6; stepIdx++) {
+      for (let i = 0; i < 27; i++) {
+        t += 0.02;
+        const phase = (2 * Math.PI * i) / 27;
+        const snap = session.onSensorSample({
+          t,
+          accel: [0, 0, -9.81 - 2.6 * Math.sin(phase)],
+          gyro: [0, 0, 0],
+          gravity: [0, 0, -9.81],
+          compassHeadingDeg: bearingDeg,
+          pressureHpa: 1013.25,
+        });
+        if (snap.state === 'awaiting-level-change') {
+          sawAwaiting = true;
+          break;
+        }
+      }
+      if (sawAwaiting) break;
+    }
+
+    if (sawAwaiting) {
+      // Simulate riding the lift up ~3.5 m (~ -0.42 hPa)
+      for (let k = 1; k <= 4; k++) {
+        t += 0.1;
+        const bSnap = session.onSensorSample({
+          t,
+          accel: [0, 0, -9.81],
+          gyro: [0, 0, 0],
+          pressureHpa: 1012.83,
+        });
+        if (bSnap.estimate?.levelOrdinal === 1) {
+          autoTransitionedToL1 = true;
+          break;
+        }
+      }
+    }
+
+    expect(sawAwaiting).toBe(true);
+    expect(autoTransitionedToL1).toBe(true);
+  });
 });

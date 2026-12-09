@@ -82,13 +82,14 @@ export const OpeningKindSchema = z.enum(['door', 'archway', 'gate']);
 export type OpeningKind = z.infer<typeof OpeningKindSchema>;
 
 /**
- * A portal/opening line segment connecting two explicit walkable areas on the same level.
+ * A portal/opening line segment on a level.
+ * Connects two interior walkable areas `[idA, idB]`, or a single interior area `[idA]` for an exterior exit.
  */
 export const OpeningSchema = z.object({
   id: NonEmptyString,
   kind: OpeningKindSchema,
   line: z.tuple([Point2DSchema, Point2DSchema]),
-  connects: z.tuple([NonEmptyString, NonEmptyString]),
+  connects: z.union([z.tuple([NonEmptyString, NonEmptyString]), z.tuple([NonEmptyString])]),
 });
 
 /**
@@ -155,6 +156,16 @@ export const ConnectorNodeSchema = z.object({
 export type ConnectorNode = z.infer<typeof ConnectorNodeSchema>;
 
 /**
+ * Traversal directionality for a vertical connector (e.g. one-way escalators).
+ */
+export const ConnectorDirectionSchema = z.enum(['bidirectional', 'up-only', 'down-only']);
+
+/**
+ * Traversal directionality for a vertical connector.
+ */
+export type ConnectorDirection = z.infer<typeof ConnectorDirectionSchema>;
+
+/**
  * A vertical transition connecting two or more levels (e.g. stairs, lift, escalator, ramp).
  */
 export const ConnectorSchema = z.object({
@@ -162,6 +173,7 @@ export const ConnectorSchema = z.object({
   kind: ConnectorKindSchema,
   name: NonEmptyString.optional(),
   accessible: z.boolean(),
+  direction: ConnectorDirectionSchema.optional(),
   nodes: z.array(ConnectorNodeSchema).min(2),
 });
 

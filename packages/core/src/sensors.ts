@@ -26,6 +26,10 @@ export interface RawSensorSample {
   gravity?: [number, number, number];
   /** Optional device orientation Euler angles in degrees. */
   orientation?: DeviceOrientation;
+  /** Optional barometric pressure in hectopascals (hPa) for automatic floor-change detection. */
+  pressureHpa?: number;
+  /** Optional relative/barometric altitude in metres for automatic floor-change detection. */
+  altitudeM?: number;
 }
 
 /**

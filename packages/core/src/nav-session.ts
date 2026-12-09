@@ -145,6 +145,24 @@ function wrapSignedDeg(deg: number): number {
   return d;
 }
 
+function sampleAltitudeM(sample: RawSensorSample): number | null {
+  if (sample.altitudeM !== undefined && Number.isFinite(sample.altitudeM)) {
+    return sample.altitudeM;
+  }
+  if (
+    sample.pressureHpa !== undefined &&
+    Number.isFinite(sample.pressureHpa) &&
+    sample.pressureHpa > 0
+  ) {
+    // International Standard Atmosphere hypsometric approximation
+    return 44330 * (1 - Math.pow(sample.pressureHpa / 1013.25, 0.1903));
+  }
+  return null;
+}
+
+const FLOOR_HEIGHT_TRIGGER_M = 2.2;
+const BARO_CONFIRM_SAMPLES = 3;
+
 /**
  * Pure, framework-free navigation session state machine combining
  * `StepDetector`, `HeadingEstimator`, `PositioningEngine`, and `findRoute`/`rerouteFrom`,
@@ -173,6 +191,8 @@ export class NavSession {
   private lastError: string | null = null;
   private stepCount = 0;
   private lastStepMs = 0;
+  private baselineAltitudeM: number | null = null;
+  private baroConfirmStreak = 0;
   private readonly recordedEvents: ReplayEvent[] = [];
 
   constructor(map: VenueMap, options?: NavSessionOptions) {
@@ -220,6 +240,11 @@ export class NavSession {
       this.lastStepMs = Math.max(0, this.clock() - tStart);
       this.manualLowConfidence = false;
       this.evaluateGuidanceAfterMove();
+    }
+
+    const altM = sampleAltitudeM(sample);
+    if (altM !== null) {
+      this.processBarometerSample(altM, sample.t);
     }
 
     return this.getSnapshot();
@@ -304,6 +329,8 @@ export class NavSession {
     this.recordedEvents.push({ type: 'connector', t, connectorId, toLevelOrdinal });
     this.engine.onConnectorTransition(connectorId, toLevelOrdinal);
     this.offRouteStreak = 0;
+    this.baselineAltitudeM = null;
+    this.baroConfirmStreak = 0;
     if (this.destinationPoiId !== null) {
       this.rerouteNow();
     } else {
@@ -480,6 +507,46 @@ export class NavSession {
       }
     } else {
       this.offRouteStreak = 0;
+    }
+  }
+
+  private processBarometerSample(altM: number, t: number): void {
+    const est = this.engine.getEstimate();
+    if (est === null) {
+      this.baselineAltitudeM = altM;
+      this.baroConfirmStreak = 0;
+      return;
+    }
+
+    if (this.state !== 'awaiting-level-change') {
+      // Slowly track baseline altitude while on a steady floor
+      this.baselineAltitudeM =
+        this.baselineAltitudeM === null ? altM : this.baselineAltitudeM * 0.95 + altM * 0.05;
+      this.baroConfirmStreak = 0;
+      return;
+    }
+
+    const pending = this.computePendingLevelChange(est);
+    if (pending === null || this.baselineAltitudeM === null) {
+      return;
+    }
+
+    const levelDiff = pending.toLevelOrdinal - est.levelOrdinal;
+    if (levelDiff === 0) {
+      return;
+    }
+
+    const deltaM = altM - this.baselineAltitudeM;
+    const expectedSign = Math.sign(levelDiff);
+    if (deltaM * expectedSign >= FLOOR_HEIGHT_TRIGGER_M) {
+      this.baroConfirmStreak++;
+      if (this.baroConfirmStreak >= BARO_CONFIRM_SAMPLES) {
+        this.baselineAltitudeM = altM;
+        this.baroConfirmStreak = 0;
+        this.confirmLevelChange(pending.connectorId, pending.toLevelOrdinal, t);
+      }
+    } else {
+      this.baroConfirmStreak = 0;
     }
   }
 

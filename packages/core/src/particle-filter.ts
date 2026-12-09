@@ -203,7 +203,9 @@ export class PositioningEngine {
       };
 
       for (const opening of level.openings) {
-        addPortal(opening.connects[0], opening.connects[1], opening.line);
+        if (opening.connects[1] !== undefined) {
+          addPortal(opening.connects[0], opening.connects[1], opening.line);
+        }
       }
 
       for (let i = 0; i < level.walkableAreas.length; i++) {

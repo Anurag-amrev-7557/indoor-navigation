@@ -95,8 +95,7 @@ export interface ConnectorSummary {
 
 /**
  * JSON-serializable multi-level visibility routing graph.
- *
- * Known limitation: escalators are currently modeled as bidirectional vertical edges.
+ * Supports bidirectional as well as directional (`up-only` / `down-only`) connectors.
  */
 export interface RoutingGraph {
   schemaVersion: string;
@@ -253,7 +252,10 @@ export function buildRoutingGraph(map: VenueMap, options?: BuildGraphOptions): R
     for (const opening of sortedOpenings) {
       const [p1, p2] = opening.line;
       const mid: Point2D = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-      const areaIds = [opening.connects[0], opening.connects[1]].sort();
+      const areaIds =
+        opening.connects[1] !== undefined
+          ? [opening.connects[0], opening.connects[1]].sort()
+          : [opening.connects[0]];
       const node = createNode(level.ordinal, mid, 'opening', areaIds, opening.id);
       registerInAreas(node);
     }
@@ -385,7 +387,10 @@ export function buildRoutingGraph(map: VenueMap, options?: BuildGraphOptions): R
 
   // 8. Inter-level connector edges
   for (const conn of sortedConnectors) {
-    const connNodes = connectorGraphNodesById.get(conn.id) ?? [];
+    const connNodes = [...(connectorGraphNodesById.get(conn.id) ?? [])].sort(
+      (a, b) => a.levelOrdinal - b.levelOrdinal,
+    );
+    const direction = conn.direction ?? 'bidirectional';
     for (let i = 0; i < connNodes.length; i++) {
       const u = connNodes[i];
       if (u === undefined) {
@@ -397,22 +402,26 @@ export function buildRoutingGraph(map: VenueMap, options?: BuildGraphOptions): R
           continue;
         }
         const levelDiff = Math.abs(v.levelOrdinal - u.levelOrdinal);
-        edgesByNode[u.id]?.push({
-          to: v.id,
-          kind: 'connector',
-          connectorId: conn.id,
-          connectorKind: conn.kind,
-          accessible: conn.accessible,
-          levelDiff,
-        });
-        edgesByNode[v.id]?.push({
-          to: u.id,
-          kind: 'connector',
-          connectorId: conn.id,
-          connectorKind: conn.kind,
-          accessible: conn.accessible,
-          levelDiff,
-        });
+        if (direction !== 'down-only') {
+          edgesByNode[u.id]?.push({
+            to: v.id,
+            kind: 'connector',
+            connectorId: conn.id,
+            connectorKind: conn.kind,
+            accessible: conn.accessible,
+            levelDiff,
+          });
+        }
+        if (direction !== 'up-only') {
+          edgesByNode[v.id]?.push({
+            to: u.id,
+            kind: 'connector',
+            connectorId: conn.id,
+            connectorKind: conn.kind,
+            accessible: conn.accessible,
+            levelDiff,
+          });
+        }
       }
     }
   }

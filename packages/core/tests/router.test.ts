@@ -192,4 +192,29 @@ describe('router', () => {
     );
     expect(elapsedMs).toBeLessThan(1000);
   });
+
+  it('respects directional connectors (up-only / down-only escalators)', () => {
+    const upOnlyMap = getFixture();
+    upOnlyMap.connectors = [
+      {
+        id: 'esc-up',
+        kind: 'escalator',
+        accessible: false,
+        direction: 'up-only',
+        nodes: [
+          { levelOrdinal: 0, position: [10, 8] },
+          { levelOrdinal: 1, position: [10, 8] },
+        ],
+      },
+    ];
+    const upGraph = buildRoutingGraph(upOnlyMap);
+    const goingUp = findRoute(upGraph, 'poi-l0-lobby', 'poi-l1-conf-a');
+    expect(goingUp.ok).toBe(true);
+
+    const goingDown = findRoute(upGraph, 'poi-l1-conf-a', 'poi-l0-lobby');
+    expect(goingDown.ok).toBe(false);
+    if (!goingDown.ok) {
+      expect(goingDown.error.code).toBe('NO_ROUTE_FOUND');
+    }
+  });
 });

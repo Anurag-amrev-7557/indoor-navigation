@@ -236,4 +236,40 @@ describe('validateVenueMap', () => {
       result.issues.some((i) => i.code === 'UNREACHABLE_POI' && i.entityId === 'poi-l1-eng'),
     ).toBe(true);
   });
+
+  it('accepts valid exterior openings (1-area connects) and flags ones not on the boundary', () => {
+    const validMap = cloneFixture();
+    const l0 = validMap.levels[0];
+    if (l0 === undefined) throw new Error('Expected level 0');
+    l0.openings.push({
+      id: 'open-exterior-exit',
+      kind: 'door',
+      line: [
+        [2, 0],
+        [3.5, 0],
+      ],
+      connects: ['l0-lobby'],
+    });
+    expect(validateVenueMap(validMap).valid).toBe(true);
+
+    const badMap = cloneFixture();
+    const badL0 = badMap.levels[0];
+    if (badL0 === undefined) throw new Error('Expected level 0');
+    badL0.openings.push({
+      id: 'open-exterior-floating',
+      kind: 'door',
+      line: [
+        [3, 3],
+        [4, 3],
+      ],
+      connects: ['l0-lobby'],
+    });
+    const res = validateVenueMap(badMap);
+    expect(res.valid).toBe(false);
+    expect(
+      res.issues.some(
+        (i) => i.code === 'OPENING_NOT_ON_BOUNDARY' && i.entityId === 'open-exterior-floating',
+      ),
+    ).toBe(true);
+  });
 });

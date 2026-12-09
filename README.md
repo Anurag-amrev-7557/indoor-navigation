@@ -51,14 +51,14 @@ _(Real-world field results and mapping-time metrics will be added here after the
 
 ### Explicit v1 Boundaries & Future v2/ML Frontiers
 
-| Area                   | Current v1 Scope                                                                                 | Known Limitation / Future v2 Path                                                                   |
-| :--------------------- | :----------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
-| **Carry Mode**         | Phone held roughly in front (`±55°` pitch) for turn-by-turn viewing.                             | Pocket, handbag, and swinging-arm carry modes are out of scope (would require neural IMU odometry). |
-| **Floor Transitions**  | Manual user confirmation (`"I arrived on Level X"`) or scanning a QR anchor on the target floor. | Automatic floor-change detection requires barometer/pressure sensor fusion.                         |
-| **Localization Reset** | Scanned QR anchors (`indoornav:v1:<mapId>:<anchorId>`).                                          | Continuous camera-only visual positioning (VPS) without QR codes is out of scope.                   |
-| **Escalators**         | Modeled as bidirectional vertical connectors in the routing graph.                               | One-way / directional escalator constraints are not yet modeled.                                    |
-| **Exterior Openings**  | Every `Opening` connects two interior `WalkablePolygon` IDs (`connects: [idA, idB]`).            | Doors/exits leading outside the mapped building are not represented.                                |
-| **Field Validation**   | Benchmarks above are from the seeded 201-room simulator.                                         | Real-vs-simulated gap requires the 15-route physical pilot via `field-report`.                      |
+| Area                   | Current v1 Scope                                                                                                                                                   | Known Limitation / Future v2 Path                                                                   |
+| :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Carry Mode**         | Phone held roughly in front (`±55°` pitch) for turn-by-turn viewing.                                                                                               | Pocket, handbag, and swinging-arm carry modes are out of scope (would require neural IMU odometry). |
+| **Floor Transitions**  | Manual confirmation (`"I arrived on Level X"`), target-floor QR scan, or automatic barometer/altitude transition (`pressureHpa` / `altitudeM` $\ge 2.2\text{ m}$). | Devices without barometer sensors fall back to manual confirmation.                                 |
+| **Localization Reset** | Scanned QR anchors (`indoornav:v1:<mapId>:<anchorId>`).                                                                                                            | Continuous camera-only visual positioning (VPS) without QR codes is out of scope.                   |
+| **Escalators**         | Supports `'bidirectional'`, `'up-only'`, and `'down-only'` connector directionality in schema & A\* router.                                                        | Author UI defaults new connectors to `'bidirectional'` (JSON supports directional).                 |
+| **Exterior Openings**  | Supports two-area interior portals `[idA, idB]` and single-area exterior exits `[idA]`.                                                                            | Author auto-connect helper prompts for 2 interior areas (JSON supports exterior exits).             |
+| **Field Validation**   | Benchmarks above are from the seeded 201-room simulator.                                                                                                           | Real-vs-simulated gap requires the 15-route physical pilot via `field-report`.                      |
 
 ## Privacy
 
