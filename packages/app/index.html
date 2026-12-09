@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IndoorNav — Sensor Recorder</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 16px;
+        background: #0f172a;
+        color: #f8fafc;
+      }
+      section {
+        background: #1e293b;
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 12px;
+      }
+      h2 {
+        font-size: 1rem;
+        margin: 0 0 8px;
+        color: #93c5fd;
+      }
+      button,
+      select,
+      input {
+        font-size: 1rem;
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid #475569;
+        background: #0f172a;
+        color: #f8fafc;
+        margin: 4px 4px 4px 0;
+      }
+      button {
+        background: #2563eb;
+        border-color: #2563eb;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.danger {
+        background: #dc2626;
+        border-color: #dc2626;
+      }
+      .muted {
+        color: #94a3b8;
+        font-size: 0.875rem;
+      }
+      .stat {
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>IndoorNav Sensor Recorder</h1>
+
+    <section>
+      <h2>1. Map &amp; Device</h2>
+      <input type="file" id="mapFile" accept=".json,application/json" />
+      <div id="mapStatus" class="muted">No map loaded.</div>
+      <div style="margin-top: 8px">
+        <label for="deviceModel" class="muted">Device model:</label>
+        <input type="text" id="deviceModel" placeholder="e.g. iPhone 15 / Pixel 8" />
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Sensors &amp; Calibration</h2>
+      <button id="enableSensorsBtn" type="button">Enable sensors</button>
+      <span id="sensorStatus" class="muted">Sensors inactive.</span>
+      <p class="muted" style="margin: 6px 0 0">
+        Carry mode: hold phone roughly flat in front of you.
+      </p>
+    </section>
+
+    <section>
+      <h2>3. Record Walk</h2>
+      <button id="startBtn" type="button" disabled>Hold still 3s &amp; Start</button>
+      <button id="stopBtn" type="button" class="danger" disabled>Stop</button>
+      <div id="recordStatus" class="stat" style="margin-top: 8px">Idle.</div>
+      <div id="liveStats" class="muted stat">Samples: 0 | Rate: 0.0 Hz | Steps: 0</div>
+    </section>
+
+    <section>
+      <h2>4. Ground-Truth Markers</h2>
+      <p class="muted" style="margin: 0 0 8px">
+        Pause 2 seconds standing still on the marker before tapping Checkpoint.
+      </p>
+      <div>
+        <select id="poiSelect" disabled></select>
+        <button id="checkpointBtn" type="button" disabled>Checkpoint (POI)</button>
+      </div>
+      <div style="margin-top: 6px">
+        <select id="anchorSelect" disabled></select>
+        <button id="anchorBtn" type="button" disabled>Anchor scan</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>5. Export NDJSON</h2>
+      <button id="downloadBtn" type="button" disabled>Download .ndjson</button>
+      <button id="shareBtn" type="button" disabled>Share</button>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

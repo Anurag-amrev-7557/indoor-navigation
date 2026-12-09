@@ -1,0 +1,19 @@
+{
+  "name": "@indoor-nav/tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "eval-log": "./dist/eval-log.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@indoor-nav/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11"
+  }
+}
